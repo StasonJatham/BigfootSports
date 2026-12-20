@@ -19,44 +19,72 @@ try{
     }
     assert.equal((await fetch(url,{headers:{'if-none-match':raw.headers.get('etag')}})).status,304)
   }
+  for(const path of ['/scores.sqlite','/server.mjs','/auth.mjs','/verifier.mjs']){
+    assert.equal((await fetch(origin+path)).status,404)
+  }
+  for(const [headers,status] of [[{origin:'https://example.test'},403],[{origin,'content-type':'text/plain'},415]]){
+    assert.equal((await fetch(origin+'/api/login',{method:'POST',headers,body:'{}'})).status,status)
+  }
   let cookie=''
-  async function post(path,data,status=200){
-    const res=await fetch(origin+'/api/'+path,{method:'POST',
-      headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(data)})
-    assert.equal(res.status,status,path)
-    if(res.headers.has('set-cookie'))cookie=res.headers.get('set-cookie').split(';')[0]
+  async function api(path,data,status=200){
+    const res=await fetch(origin+'/api/'+path,{
+      method:data===undefined?'GET':'POST',
+      headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify(data)
+    })
+    if(status==='4xx')assert(res.status>=400 && res.status<500,path+' returned '+res.status)
+    else assert.equal(res.status,status,path)
+    const header=res.headers.get('set-cookie')
+    if(header){
+      assert.match(header,/;\s*HttpOnly/i)
+      cookie=header.split(';')[0]
+    }
     return res.json()
   }
   const credentials={username:'Player1',password:'test-password'}
-  const score={username:'Player1',score:123.4}
-  await post('score',score,401)
-  await post('register',credentials)
-  await post('register',{...credentials,username:'player1'},409)
-  await post('score',score)
-  await post('score',{...score,score:201},400)
-  assert.deepEqual((await post('score',{...score,score:3})).leaderboard,[score])
-  await post('score?game=unknown',score,400)
-  const jump={...score,score:8.2}
-  assert.deepEqual((await post('score?game=cliff-jump',jump)).leaderboard,[jump])
-  assert.deepEqual((await post('score',score)).leaderboard,[score])
-  const dash={...score,score:120}
-  await post('score?game=bigfoot-dash',score,400)
-  assert.deepEqual((await post('score?game=bigfoot-dash',dash)).leaderboard,[dash])
-  for(const [id,max] of [['sky-rescue',300],['ridge-rally',120],['kite',86],['lantern',300],['pine-golf',300]]){
-    const path='score?game='+id
-    await post(path,{...score,score:max+1},400)
-    const best={...score,score:max}
-    assert.deepEqual((await post(path,best)).leaderboard,[best])
+  const submit='score?game=squirrel-launch'
+  const state=()=>api('state?game=squirrel-launch')
+  const moves=[[0],[84]]
+  const empty=username=>({username,score:0,rounds:0,wins:0})
+  assert.equal((await state()).user,null)
+  await api(submit,{round:'invalid',moves},401)
+  const registration=await api('register',credentials)
+  assert(cookie && registration.round)
+  assert.deepEqual(registration.user,empty('Player1'))
+  await api('register',{...credentials,username:'player1'},'4xx')
+  await api(submit,{username:'Player1',score:123.4},'4xx')
+  await api('score?game=unknown',{moves},'4xx')
+  for(const payload of [{score:100,moves},{username:'Player2',moves},{moves:[]},{moves:[[0],[-1]]},{moves:[[0],['84']]}]){
+    await api(submit,{round:(await state()).round,...payload},'4xx')
   }
-  const old=cookie
-  await post('logout',{})
-  cookie=old
-  await post('score',score,401)
-  await post('register',{...credentials,username:'Player2'})
-  await post('score',score,401)
-  const second={username:'Player2',score:145}
-  assert.deepEqual((await post('score',second)).leaderboard,[second,score])
-  await post('logout',{})
-  await post('login',{...credentials,password:'wrong-pass'},401)
-  assert.deepEqual((await post('login',credentials)).user,score)
+  await api('score?game=cliff-jump',{round:(await state()).round,moves},'4xx')
+  const other=await api('state?game=cliff-jump')
+  assert.deepEqual(other.user,empty('Player1'))
+  assert.deepEqual(other.leaderboard,[])
+  const attempt={round:(await state()).round,moves}
+  const victory=await api(submit,attempt)
+  const score=victory.user.score
+  assert(score>=100 && score<=200)
+  assert.deepEqual(victory.user,{username:'Player1',score,rounds:1,wins:1})
+  assert.deepEqual(victory.leaderboard,[{username:'Player1',score}])
+  assert(victory.round && victory.round!==attempt.round)
+  await api(submit,attempt,'4xx')
+  const loss=await api(submit,{round:(await state()).round,moves:[[0]]})
+  assert.deepEqual(loss.user,{username:'Player1',score,rounds:2,wins:1})
+  assert.deepEqual(loss.leaderboard,victory.leaderboard)
+  const firstCookie=cookie
+  cookie=''
+  const second=await api('register',{...credentials,username:'Player2'})
+  assert.deepEqual(second.user,empty('Player2'))
+  await api(submit,{round:loss.round,moves},'4xx')
+  assert.deepEqual((await state()).user,empty('Player2'))
+  await api('logout',{})
+  cookie=firstCookie
+  assert.deepEqual((await state()).user,loss.user)
+  await api('logout',{})
+  cookie=firstCookie
+  assert.equal((await state()).user,null)
+  await api(submit,{round:loss.round,moves},401)
+  await api('login',{...credentials,password:'wrong-pass'},401)
+  assert.deepEqual((await api('login',credentials)).user,loss.user)
+  assert.notEqual(cookie,firstCookie)
 }finally{server.kill()}

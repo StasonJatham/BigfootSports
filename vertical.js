@@ -42,7 +42,7 @@ function frame({hero,nut,camera},time,x,y,vy,roll,center){
 
 function highJump(ctx){
   const {group,burst,finish,hero,nut,camera}=ctx
-  const mountains=cliff(group,ctx.compact)
+  const mountains=ctx.headless?null:cliff(group,ctx.compact)
   const ledges=Array.from({length:14},(_,i)=>({x:i%2?-1.35:1.35,y:2+2.45*i,kick:0}))
   const {bar,hoop}=props(group)
   const summit=36.8

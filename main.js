@@ -1,10 +1,11 @@
+import {sports,outcome} from './sports.mjs'
 import {results} from './results.js'
 import {effects} from './effects.js'
 import * as T from 'three'
 import {bigfoot} from './bigfoot.js'
 import {squirrel} from './squirrel.js'
 import {alps} from './alps.js'
-import {step,advance,launch,flick} from './physics.mjs'
+import {step,advance,launch,flick,idleHeight} from './physics.mjs'
 
 const $=s=>document.querySelector(s)
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,.1,140)
@@ -15,6 +16,7 @@ detail.textContent=compact?'Use full detail · reload':'Use performance mode · 
 detail.onclick=()=>{
   const url=new URL(location.href)
   url.searchParams.set('detail',compact?'full':'fast')
+  url.hash=sport.id
   location.href=url.href
 }
 const renderer=new T.WebGLRenderer({canvas:$('canvas'),antialias:!compact || devicePixelRatio<1.4,powerPreference:mobile?'default':'high-performance'})
@@ -82,25 +84,6 @@ new ResizeObserver(resize).observe(canvas)
 resize()
 const button=$('#play'),note=$('output'),meter=$('#meter')
 const board=$('dialog'), ranks=$('#ranks'), form=$('form')
-const sports=[
-  ['squirrel-launch','Squirrel Launch',100],
-  ['sky-rescue','Sky Rescue',150,'precision','pts'],
-  ['cliff-jump','High Jump',37.9,'vertical'],
-  ['kite','Kite Trek',86,'alpine'],
-  ['ridge-rally','Ridge Rally',55,'alpine'],
-  ['lantern','Lantern Rush',150,'precision','pts'],
-  ['pine-golf','Pine Golf',150,'alpine','pts'],
-  ['bigfoot-dash','Bigfoot Dash',120,'dash'],
-  ['high-jump','Trampoline',8,'vertical'],
-  ['cloud-climb','Cloud Climb',27.6,'vertical'],
-  ['cliff-dive','Cliff Dive',150,'vertical','pts'],
-  ['hurdle-dash','Hurdle Dash',180,'race'],
-  ['sky-rings','Sky Rings',180,'race'],
-  ['ski-slalom','Ski Slalom',180,'race'],
-  ['snowball','Snowball Strike',150,'precision','pts'],
-  ['curling','Ice Curling',150,'precision','pts'],
-  ['hoops','Acorn Hoops',150,'precision','pts']
-].map(([id,name,target,chunk,unit='m'])=>({id,name,target,chunk,unit}))
 const goal=item=>item.target+' '+item.unit
 const chunks=new Map()
 function loadSports(name){
@@ -128,7 +111,7 @@ let sport=sports[0],event=null
 const meters=x=>sport.unit==='m'?x.toFixed(1)+' m':Math.round(x)+' pts'
 button.dataset.goal=goal(sport)
 const bestKey=()=>sport===sports[0]?'bigfootBest':'best-'+sport.id
-let guest=0,user=null,request=0
+let guest=0,user=null,request=0,ticket=null,ticks=0,moves=[]
 try{guest=Number(localStorage[bestKey()])||0}catch{}
 function showBest(){
   $('#best').textContent=meters(user?.score??guest)
@@ -148,12 +131,18 @@ async function api(path,data){
       throw Error(result.error)
     }
     user=result.user
+    ticket=result.round
     showBest()
     $('#status').textContent=''
     form.hidden=!!user
     if(post)form.reset()
     $('#account').hidden=!user
-    $('#account p').textContent=user?user.username+' · '+meters(user.score):''
+    if(user){
+      $('#account p').textContent=user.username
+      $('#record').textContent=meters(user.score)
+      $('#rounds').textContent=user.rounds
+      $('#wins').textContent=user.wins
+    }
     const list=$('ol')
     list.replaceChildren()
     for(const entry of result.leaderboard){
@@ -167,7 +156,10 @@ async function api(path,data){
   }catch(error){
     if(id!==request)return
     $('#status').textContent=error instanceof TypeError || error instanceof SyntaxError?'Leaderboard unavailable. You can play as a guest.':error.message
-    if(path==='score')note.textContent='Score not saved. Check your account.'
+    if(path==='score'){
+      note.textContent='Round not saved. Check your account.'
+      if(user)api('state')
+    }
   }
 }
 const online=location.protocol!=='file:'
@@ -189,6 +181,7 @@ form.onsubmit=async e=>{
 $('#logout').onclick=()=>api('logout',{})
 let mode='ready',age=0,time=0,swing=-1,p=null,dropY=4.8,release=4.8
 function resetEvent(){
+  ticks=0;moves=[]
   reactions.reset()
   group.visible=true
   meter.className=''
@@ -251,6 +244,7 @@ async function selectSport(item,index=-1){
   }
   $('#loadError').textContent=''
   picker.close()
+  ticket=null
   sport=item
   round=index
   stopLoading()
@@ -262,9 +256,10 @@ async function selectSport(item,index=-1){
   try{guest=Number(localStorage[bestKey()])||0}catch{}
   if(user)user.score=0
   showBest()
-  if(online)api('state')
+  const ready=online && api('state')
   resetEvent()
   if(round===0)note.textContent='Bigfoot Cup · Win all five events'
+  return ready
 }
 function stopLoading(){
   loading=false
@@ -285,6 +280,11 @@ function action(point=null,held=false){
     const next=(round+1)%cup.length
     return selectSport(cup[next],next)
   }
+  if(online && moves.length<=256){
+    if(held && event?.hold)moves.push([ticks,1])
+    else if(point && sport.id==='sky-rescue')moves.push([ticks,point.x,point.y,camera.aspect])
+    else moves.push([ticks])
+  }
   if(mode==='flight'){
     if(flick(p)){
       flickTime=time
@@ -301,7 +301,7 @@ function action(point=null,held=false){
     return
   }
   if(mode==='ready'){
-    release=dropY=idleHeight(); timeButton.hidden=true;ranks.disabled=true;mode='drop';age=0;previous=performance.now();lag=0
+    release=dropY=idleHeight(ticks); timeButton.hidden=true;ranks.disabled=true;mode='drop';age=0;previous=performance.now();lag=0
     button.textContent='SWING!'
     note.textContent=mobile?'Tap at shoulder height':'Swing at shoulder height'
   }else if(mode==='drop' && swing<0){
@@ -317,7 +317,10 @@ addEventListener('pointerdown',e=>{
   else if(e.target===button)action(null,true)
 })
 function releaseAction(){
-  if(mode==='playing')event?.release?.()
+  if(mode==='playing' && event?.release){
+    if(online && moves.length<=256)moves.push([ticks,2])
+    event.release()
+  }
 }
 addEventListener('pointerup',e=>{if(e.isPrimary && e.button===0)releaseAction()})
 addEventListener('pointercancel',releaseAction)
@@ -331,13 +334,12 @@ onkeydown=e=>{
     if(!e.repeat)action(null,true)
   }
 }
-const idleHeight=()=>4.8+.085*Math.sin(time*3)
 function finish(result){
   timeButton.hidden=false;ranks.disabled=!online;mode='end'
   const raw=result??p?.x??0
-  won=event?.won??(raw>=sport.target)
-  const digits=sport.unit==='pts'?0:1
-  const score=Number((won?raw:Math.min(raw,sport.target-10**-digits)).toFixed(digits))
+  const resultData=outcome(sport,raw,event?.won)
+  const score=resultData.score
+  won=resultData.won
   endTime=time
   group.visible=false
   const title=document.createElement('strong')
@@ -349,13 +351,11 @@ function finish(result){
   const gap=meters(Math.max(0,sport.target-score))
   note.textContent=won?(improved?'New personal best!':sport.name+' complete!'):
     (improved?'New best · ':'')+gap+' short of goal'
-  if(improved){
-    if(user)api('score',{username:user.username,score})
-    else{
-      guest=score
-      showBest()
-      try{localStorage[bestKey()]=guest}catch{}
-    }
+  if(user && ticket)api('score',{round:ticket,moves})
+  else if(!user && improved){
+    guest=score
+    showBest()
+    try{localStorage[bestKey()]=guest}catch{}
   }
   button.hidden=false
   button.classList.remove('flick')
@@ -368,6 +368,7 @@ function finish(result){
   }
 }
 function tick(){
+  ticks++
   time+=step;age+=step
   if(event){
     if(mode!=='end')event.tick(step)
@@ -446,7 +447,7 @@ function launchPose(){
   hero.visible=!p || p.x<12*camera.aspect+5
   if(hero.visible)hero.userData.pose(time,Math.max(0,swing),mode==='drop'?dropY:p?p.y:undefined)
   nut.userData.pose(time,mode==='flight',p,mode==='drop'?9.81*age:0)
-  const x=2.1+(p?.x||0),y=p?p.y:mode==='ready'?idleHeight():dropY
+  const x=2.1+(p?.x||0),y=p?p.y:mode==='ready'?idleHeight(ticks):dropY
   nut.position.set(x,y,0)
   nut.rotation.z=(p?.pitch||0)*T.MathUtils.smoothstep(y,.5,1.5)
   if(flickTime>=0 && !reducedMotion.matches && time-flickTime<.5)

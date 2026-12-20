@@ -29,13 +29,25 @@ const server=spawn(process.execPath,['server.mjs'],{cwd:process.argv[2]||process
  let now=performance.now()+1000
  const flush=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pix)
  for(let i=0;i<5;i++){runFrame(now+=50);flush()}
- const tap=()=>document.querySelector('#play').click()
+ const play=document.querySelector('#play')
+ const tap=()=>play.click()
+ const distance=()=>parseFloat(document.querySelector('#meter').textContent)
+ if(id==='kite'){
+   for(let j=0;j<24 && play.textContent!=='TOSS NOW!';j++)runFrame(now+=100)
+   if(play.textContent!=='TOSS NOW!')throw Error('No bird pickup cue')
+ }
  tap()
  if(id==='squirrel-launch'){
    now=performance.now()+15
    for(let j=0;j<7;j++)runFrame(now+=100)
    tap()
    for(let j=0;j<9;j++)runFrame(now+=100)
+ }
+ let flightStart
+ if(id==='kite'){
+   for(let j=0;j<10;j++)runFrame(now+=100)
+   flightStart=distance()
+   if(!(flightStart>0 && play.textContent.startsWith('LIFT')))throw Error('Kite Trek missed bird pickup')
  }
  flush()
  const ms=[],cpu=[]
@@ -47,8 +59,12 @@ const server=spawn(process.execPath,['server.mjs'],{cwd:process.argv[2]||process
  flush()
  ms.push(performance.now()-start)
  }
- const median=x=>x.sort((a,b)=>a-b)[12].toFixed(2)
- return {label:document.querySelector('#meter').textContent,size:[c.width,c.height],draw:stats[0]/24,tri:stats[1]/72,cpu:median(cpu),ms:median(ms),p90:ms[21].toFixed(2)}
+ if(id==='kite' && !(distance()>flightStart && play.textContent.startsWith('LIFT')))throw Error('Kite Trek flight stopped')
+ const median=x=>{
+   x.sort((a,b)=>a-b)
+   return ((x[11]+x[12])/2).toFixed(2)
+ }
+ return {flightStart,label:document.querySelector('#meter').textContent,size:[c.width,c.height],draw:stats[0]/24,tri:stats[1]/72,cpu:median(cpu),ms:median(ms),p90:ms[21].toFixed(2)}
  },id)
  console.log(id,JSON.stringify(report))
  }

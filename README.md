@@ -2,11 +2,19 @@
 
 Use Node.js 26. Run `node server.mjs` in this directory and open http://127.0.0.1:3000. No package install is needed to play. Opening index.html directly enables guest play only.
 
-Tap the trophy to create an account or sign in. Tap once to drop and again near shoulder height to swing. Space and Enter also work. Guests keep a separate local best. Each account keeps one best score per event. The leaderboard shows the top 20 on this server.
+Tap the trophy to create an account or sign in. Tap once to drop and again near shoulder height to swing. Space and Enter also work. Guests keep a separate local best. Each account tracks rounds, wins and one personal best per event. The leaderboard shows the top 20 on this server.
 
-The server listens on loopback. PORT defaults to 3000. DB_PATH defaults to scores.sqlite beside server.mjs. Keep this database private and persistent. Sessions last 30 days. For a shared instance, use an HTTPS reverse proxy and set ORIGIN to the exact public origin without a trailing slash. Authentication attempts are limited per connecting IP, shared behind a proxy. Scores are client reported and range checked for casual play.
+The server listens on loopback. PORT defaults to 3000. DB_PATH defaults to scores.sqlite beside server.mjs. Keep this database private and persistent. Sessions last 30 days. For a shared instance, use an HTTPS reverse proxy and set ORIGIN to the exact public origin without a trailing slash. Only set `TRUSTED_PROXY_IP=127.0.0.1` when the trusted proxy is the sole upstream and overwrites X-Forwarded-For with the client address or appends the verified peer as the rightmost entry. Otherwise leave it unset. Registration and login share 20 attempts per address each minute. Missing or invalid forwarded addresses use the socket peer.
 
-From the source folder run `npm test` to check physics and accounts. To rebuild game.js after editing source, run `npm install` and `npm run build`.
+## Accounts and results
+
+Passwords are salted and hashed with scrypt. Existing hashes are upgraded on successful sign-in. Session cookies are HttpOnly and SameSite=Lax, with Secure enabled for the HTTPS origin. Signing in rotates the session. Signing out revokes it.
+
+Only signed-in rounds enter the leaderboard. The browser sends the session-bound round ID and timed controls. The server runs the simulation at 120 Hz, calculates the outcome and updates the best score, rounds and wins together. Each round ID is valid once per session and event. Inputs are processed in memory. Previous client-reported scores remain in the legacy scores table and are excluded from verified rankings. This validates achievable outcomes but cannot distinguish automated input from human play.
+
+Ranked rounds allow 256 control events and five minutes of simulated time from event selection. A round ID expires after one hour of inactivity or a server restart. Reopen the leaderboard to refresh account state. The offline version keeps guest records on the device.
+
+From the source folder run `npm test` to check physics and accounts. To rebuild game.js after editing source, run `npm ci` and `npm run build`.
 
 The game starts with local daytime lighting. Tap the time button between rounds to cycle through Day, Sunset and Night. Your manual choice is saved on this device.
 
@@ -46,7 +54,7 @@ The playable model is built by bigfoot.js. After mesh edits, run `node export-ch
 
 Touch-first devices start in performance mode. At the bottom of the sport picker, switch modes to reload the current game. Use `?detail=fast` or `?detail=full` before the event fragment to link to a specific mode. Keep engine.js, game.js and the sports/ directory together. Squirrel Launch starts immediately. Selecting another event loads its family once per page, including when opening index.html offline.
 
-Use `npm run dev` for incremental gameplay builds, `npm run game` for a single gameplay build and `npm run build` for the renderer, startup code and all five event bundles. When using another Three.js export, add it to renderer.js and rebuild both. Rebuild both after a Three.js upgrade.
+Use `npm run dev` for incremental gameplay builds, `npm run game` for a single gameplay build and `npm run build` for the renderer, startup code, all five event bundles and the server verifier. When using another Three.js export, add it to renderer.js and rebuild both. Rebuild both after a Three.js upgrade.
 
 The optional browser checks use Playwright with Chromium. With Chromium installed for Playwright, run `npm run test:browser` and `npm run benchmark`. Both start a temporary server with an in-memory database. See PERFORMANCE.md for the original comparison.
 

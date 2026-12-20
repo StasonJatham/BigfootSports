@@ -1,4 +1,5 @@
 export const step=1/120
+export const idleHeight=ticks=>4.8+.085*Math.sin(ticks*step*3)
 const gravity=9.81, ground=.5, drag=.0035
 
 export function launch(height){

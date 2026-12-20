@@ -50,7 +50,30 @@ dialog{background:#f5faff;color:#142d46;border:3px solid;border-radius:22px;widt
 dialog::backdrop{background:#101a37ab}
 dialog button{width:auto;min-width:0;font-size:16px;min-height:44px;transform:none;padding:6px 12px;box-shadow:none;border:0}
 dialog button.secondary{background:#dce9f5}
-#close{float:right;width:44px;font-size:26px}
+#board{--pad:clamp(12px,4vw,20px);padding:var(--pad);box-shadow:0 12px 48px #071a3959;scroll-padding:14px}
+#heading{margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 16px;padding:20px 62px 20px var(--pad);color:white;background:#152845;border-bottom:4px solid #ffc638;font-size:clamp(21px,6vw,26px)}
+#board #close{float:right;width:44px;font-size:26px;background:#304e76;color:white;margin:calc(10px - var(--pad))}
+#board form{display:grid;gap:12px}
+#board form p{margin:0;color:#365578}
+#board label{display:grid;gap:5px;font-size:17px}
+#board label[for]{margin-bottom:-7px}
+#userTip{font:13px system-ui;color:#365578;margin-top:-8px}
+#board input{margin:0;min-width:0;background:white}
+#board form button{flex:1 1 auto;padding-inline:8px}
+#board form section{flex-wrap:wrap}
+#account{display:grid;grid-template-columns:1fr auto}
+#account p{font:20px Lilita,system-ui;margin:0}
+#account dl{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1.4fr;margin:4px 0 0;padding:14px 0;background:#173355;color:white;text-align:center;border-radius:14px}
+#account dl div+div{border-left:1px solid #52718d}
+#account dt{font-size:13px;color:#ffdc76;text-transform:uppercase;letter-spacing:.04em}
+#account dd{margin:4px 0 0;font-size:clamp(17px,5vw,21px)}
+#rankingTitle{font:20px Lilita,system-ui;margin-top:18px;border-top:2px solid #d5e5f4;padding-top:16px}
+#board ol{font-size:16px}
+#board li{padding-inline:6px}
+#board li span{color:#00685e}
+#status:empty{display:none}
+:focus-visible{outline:3px solid #005cbc;outline-offset:2px;box-shadow:0 0 0 6px white}
+@media(max-height:460px){#board{max-height:96dvh}#board form{gap:8px}#board form p{display:none}}
 dialog h2{margin:6px 0 16px;font-weight:400;font-size:25px}
 dialog p{margin:10px 0;font:15px system-ui;overflow-wrap:anywhere}
 dialog input{width:100%;font:16px system-ui;color:inherit;border:1px solid #93aec6;border-radius:10px;padding:12px;user-select:text;margin-bottom:8px}
@@ -97,21 +120,28 @@ dialog li.me{color:#006e64;background:#dcf6ef}
 #loadError:empty{display:none}#picker[aria-busy=true]{cursor:progress}
 </style>
 <body><canvas aria-label="Bigfoot and a squirrel on a snowy mountainside"></canvas>
-<header><h1>BIGFOOT<br><b>SPORTS</b></h1><button id="ranks" aria-label="Leaderboard and account"><svg viewBox="0 0 32 32" fill="#ffc638" aria-hidden="true"><path d="M7 3h18v2h6c0 8-3 11-9 12a10 10 0 0 1-4 3v5h5v4H9v-4h5v-5a10 10 0 0 1-4-3C4 16 1 13 1 5h6zm0 5H4q0 4 5 6zm18 0-2 6q5-2 5-6z"/><path fill="#fff5a2" d="m16 5 1.7 3.5 4 .5-3 2.8.8 4L16 14l-3.5 1.8.8-4-3-2.8 4-.5z"/></svg><span><small>PERSONAL BEST</small><span id="best"></span></span></button></header>
+<header><h1>BIGFOOT<br><b>SPORTS</b></h1><button id="ranks" aria-haspopup="dialog" aria-controls="board" aria-label="Leaderboard and account"><svg viewBox="0 0 32 32" fill="#ffc638" aria-hidden="true"><path d="M7 3h18v2h6c0 8-3 11-9 12a10 10 0 0 1-4 3v5h5v4H9v-4h5v-5a10 10 0 0 1-4-3C4 16 1 13 1 5h6zm0 5H4q0 4 5 6zm18 0-2 6q5-2 5-6z"/><path fill="#fff5a2" d="m16 5 1.7 3.5 4 .5-3 2.8.8 4L16 14l-3.5 1.8.8-4-3-2.8 4-.5z"/></svg><span><small>PERSONAL BEST</small><span id="best"></span></span></button></header>
 <button id="time" title="Change time of day">Day</button><div id="meter" aria-atomic="true"></div><footer><output></output><button id="play">DROP SQUIRREL</button></footer>
-<dialog aria-labelledby="heading">
+<dialog id="board" aria-labelledby="heading">
 <button id="close" class="secondary" aria-label="Close">×</button>
 <h2 id="heading">Global leaderboard</h2>
 <p id="status" role="status"></p>
-<form hidden>
-<p>Sign in to save your best score.</p>
-<input aria-label="Username" name="username" placeholder="Username" autocomplete="username" pattern="[A-Za-z0-9_]{3,20}" title="3–20 letters, digits or underscores" required maxlength="20">
-<input aria-label="Password" name="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" maxlength="128" required>
+<form method="post" hidden>
+<p>Sign in or create an account to save your scores.</p>
+<label for="username">Username</label><input id="username" name="username" autocapitalize="none" spellcheck="false" aria-describedby="userTip" autocomplete="username" pattern="[A-Za-z0-9_]{3,20}" title="3–20 letters, digits or underscores" required maxlength="20"><span id="userTip">3–20 letters, numbers or underscores</span>
+<label>Password<input name="password" type="password" placeholder="At least 8 characters" autocomplete="current-password" minlength="8" maxlength="128" required></label>
 <section><button value="login">Sign in</button><button class="secondary" value="register">Create account</button></section>
 </form>
-<section id="account" hidden><p></p><button class="secondary" id="logout">Sign out</button></section>
-<p id="rankingTitle">Squirrel Launch · Top 20</p><ol></ol>
+<section id="account" hidden aria-label="Your stats">
+<p></p><button class="secondary" id="logout">Sign out</button>
+<dl>
+<div><dt>Rounds</dt><dd id="rounds">0</dd></div>
+<div><dt>Wins</dt><dd id="wins">0</dd></div>
+<div><dt>Best</dt><dd id="record">—</dd></div>
+</dl>
+</section>
+<p id="rankingTitle">Squirrel Launch · Top 20</p><ol aria-labelledby="rankingTitle"></ol>
 </dialog>
-<button id="games">17 Games</button>
+<button id="games" aria-haspopup="dialog" aria-controls="picker">17 Games</button>
 <dialog id="picker" aria-labelledby="sports"><button class="secondary" id="exit" aria-label="Close">×</button><h2 id="sports">Choose a sport</h2><p role="status" id="loadError"></p><button id="tour">Bigfoot Cup · 5 events</button><nav></nav><button id="detail" class="secondary"></button></dialog>
 <script defer src="engine.js"></script><script defer src="game.js"></script></body></html>

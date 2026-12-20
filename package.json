@@ -8,7 +8,7 @@
     "game": "node build.cjs game",
     "dev": "node build.cjs dev",
     "start": "node server.mjs",
-    "test": "node test.mjs && node server.test.mjs",
+    "test": "node test.mjs && node server.test.mjs && node proxy.test.mjs && node auth.test.mjs",
     "test:browser": "node browser.test.cjs",
     "benchmark": "node benchmark.cjs"
   },

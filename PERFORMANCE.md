@@ -2,20 +2,22 @@
 
 ## Rendering
 
-Chromium with SwiftShader, mobile touch emulation, 390 × 844 CSS pixels at device scale factor 2. Both versions used a 588 × 1274 drawing buffer. The original used antialiasing and dynamic shadow maps. The updated mobile default uses lower mesh density, contact shadows, and no multisampling on high-density screens. Full detail is available from the game picker.
+Run `npm run benchmark` with the project dependencies and Playwright Chromium installed. The benchmark uses SwiftShader with mobile touch emulation at 390 × 844 CSS pixels and device scale factor 2. The measured drawing buffer was 588 × 1274. These measurements do not predict frame rates, thermal behavior or battery life on physical phones.
 
-Each scene had five warm-up frames followed by a fixed input sequence and 24 measured active frames. A single-pixel WebGL readback forced completion of each frame. Times include that readback. The table shows the median and 90th percentile in milliseconds and the mean submitted triangle count per frame, including shadow passes. These are software-renderer measurements. They do not predict physical phone FPS, thermal behavior, or battery life.
+The table reports one run against the 17-event build with server-verified scoring. Each scene gets five warm-up frames, a start sequence and 24 measured frames. Timings include a single-pixel WebGL readback to force frame completion. The median averages the two middle timings. The 90th percentile uses the 22nd sorted sample.
 
-| Game | Original median | Fast median | Original p90 | Fast p90 | Original triangles | Fast triangles |
-|---|---:|---:|---:|---:|---:|---:|
-| Squirrel Launch | 30.1 | 9.6 | 34.5 | 10.2 | 107,708 | 25,931 |
-| Bigfoot Dash | 49.3 | 10.3 | 53.0 | 10.9 | 264,416 | 46,660 |
-| High Jump | 61.1 | 13.8 | 62.1 | 14.1 | 285,076 | 58,561 |
-| Kite Trek | 50.0 | 10.2 | 52.8 | 11.0 | 261,942 | 44,614 |
+| Game | Median (ms) | p90 (ms) | Mean submitted triangles per frame |
+|---|---:|---:|---:|
+| Squirrel Launch | 9.75 | 11.20 | 25,931 |
+| Bigfoot Dash | 10.30 | 11.00 | 46,660 |
+| High Jump | 13.90 | 14.40 | 58,561 |
+| Kite Trek | 9.35 | 9.80 | 33,091 |
 
-The ratio of the sums of median frame times is 190.5 / 43.9 = 4.34×. The ratio of summed triangle counts is 5.23×, or 80.9% fewer triangles. Splitting scenery into sections improved culling but increased draw calls in three of the four scenes.
+Kite Trek waits for the pickup cue and tosses the squirrel. Timing starts only after the lift control appears and the distance is positive. The benchmark fails if the bird is missed or flight stops. Both verification runs advanced from 3.3 m to 5.9 m. This samples early flight only. The previous benchmark could measure a failed toss at 0 m, so its aggregate speedup is unsuitable for comparison.
 
-## JavaScript and builds
+## Historical JavaScript and build measurements
+
+These figures predate the 17-event build and lazy event bundles. The benchmark prints current JavaScript response sizes on each run.
 
 | Measurement | Original | Updated |
 |---|---:|---:|
@@ -30,4 +32,4 @@ The updated transfer includes 128,277 bytes for engine.js and 52,892 bytes for g
 
 ## Functional coverage
 
-All 15 games completed a round, displayed results, and returned to a playable state. The browser test exercises both wins and losses. Other checks included 175 launch heights, account and score handling, session revocation, per-event rankings, gzip and Brotli round trips, cache validation, a signed-in mobile round, offline touch input, rotation and replay. No physical device testing was performed.
+All 17 games completed a round, displayed results, and returned to a playable state. The browser test exercises both wins and losses. Other checks included 175 launch heights, account and score handling, session revocation, per-event rankings, gzip and Brotli round trips, cache validation, a signed-in mobile round, offline touch input, rotation and replay. No physical device testing was performed.

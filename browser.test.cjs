@@ -16,6 +16,17 @@ async function test(){
     await page.addInitScript(()=>{window.requestAnimationFrame=f=>window.frameTest=f})
     await page.goto(process.env.OFFLINE||url)
     await page.waitForFunction(()=>window.frameTest!==undefined,null,{polling:100,timeout:5000})
+    if(!process.env.OFFLINE){
+      await page.evaluate(()=>{
+        document.querySelector('#ranks').click()
+        const form=document.querySelector('form')
+        form.elements.username.value='CupTester'
+        form.elements.password.value='sample-test-password'
+        form.requestSubmit(form.querySelector('[value=register]'))
+      })
+      await page.waitForFunction(()=>!document.querySelector('#account').hidden,null,{polling:50,timeout:5000})
+      await page.evaluate(()=>document.querySelector('#close').click())
+    }
     const ids=await page.locator('nav button').evaluateAll(bs=>bs.map(b=>b.dataset.game))
     assert.equal(new Set(ids).size,17)
     assert.deepEqual(requests,[])
@@ -23,6 +34,7 @@ async function test(){
     assert.deepEqual(requests,[])
     await page.evaluate(()=>document.querySelector('#picker').close())
     for(const [index,id] of ids.entries()){
+      const saved=!process.env.OFFLINE && page.waitForResponse(r=>r.url().includes('/api/score?game='+id),{timeout:30000})
       const result=await page.evaluate(async ({id,cup})=>{
         const click=s=>document.querySelector(s).click()
         const tap=()=>click('#play')
@@ -59,6 +71,15 @@ async function test(){
         }
         return label
       },{id,cup:!!process.env.OFFLINE && index<5})
+      if(saved){
+        const response=await saved
+        const {user,error}=await response.json()
+        assert.equal(response.status(),200,id+' '+error)
+        assert.equal(user.rounds,1,id)
+        assert.equal(user.wins,Number(result.includes('YOU WIN')),id)
+        assert.equal(user.score,Number(result.match(/([0-9.]+) (m|pts)$/)[1]),id)
+        assert.deepEqual(Object.keys(response.request().postDataJSON()).sort(),['moves','round'])
+      }
       const chunk={'sky-rescue':'precision.js','cliff-jump':'vertical.js',kite:'alpine.js','bigfoot-dash':'dash.js','hurdle-dash':'race.js'}
       if(chunk[id])assert.equal(requests.at(-1),chunk[id])
       if(id==='squirrel-launch')assert.deepEqual(requests,[])
@@ -69,7 +90,22 @@ async function test(){
     }
     assert.deepEqual(requests.sort(),['alpine.js','dash.js','precision.js','race.js','vertical.js'])
     assert.deepEqual(errors,[])
-    if(!process.env.OFFLINE){
+    if(process.env.OFFLINE){
+      for(const [id,detail] of [['sky-rescue','full'],['ridge-rally','fast']]){
+        const title=await page.evaluate(async id=>{
+          document.querySelector('#games').click()
+          await document.querySelector('[data-game="'+id+'"]').onclick()
+          return document.title
+        },id)
+        await page.evaluate(()=>{
+          document.querySelector('#games').click()
+          document.querySelector('#detail').click()
+        })
+        await page.waitForURL(u=>u.searchParams.get('detail')===detail && u.hash==='#'+id,{timeout:5000})
+        await page.waitForFunction(title=>document.title===title,title,{polling:50,timeout:5000})
+      }
+      assert.deepEqual(errors,[])
+    }else{
       await page.route('**/sports/dash.js',route=>route.abort(),{times:1})
       await page.goto(url+'/index.html#bigfoot-dash')
       await page.waitForFunction(()=>document.querySelector('#loadError').textContent.includes('retry'),null,{polling:50,timeout:5000})
