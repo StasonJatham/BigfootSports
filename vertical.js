@@ -44,22 +44,26 @@ function highJump(ctx){
   const {group,burst,finish,hero,nut,camera}=ctx
   const mountains=cliff(group,ctx.compact)
   const ledges=Array.from({length:14},(_,i)=>({x:i%2?-1.35:1.35,y:2+2.45*i,kick:0}))
-  const {bar}=props(group)
+  const {bar,hoop}=props(group)
   const summit=36.8
   bar(navy,2.1,summit-.24,-.25,3,.42,1.9)
   bar(ice,2.1,summit,-.25,3,.12,1.9)
   bar(gold,2.27,summit+1.05,-.36,.055,2.1,.055)
   bar(coral,1.8,summit+1.84,-.36,.92,.51,.06)
   const marker=bar(gold,0,0,.2,1.3,.07,.17)
+  const bullseye=bar(ice,0,0,.1,.56,.11,.24)
+  const ripple=hoop(gold,0,0,1)
+  ripple.material.transparent=true
+  let charge=0,pulse=0
   let turn=0,miss=false,x=0,y=.5,vx=0,vy=0,level=0,active=false,diving=false,center=2.65
   return {
-    won:false,score:0,button:'JUMP',hint:'Bounce up the cliff on animal heads',
+    won:false,score:0,button:'JUMP',hint:'Land on animal heads to climb',
     tap(){
       if(!active){
         active=true
         vx=1.05
         vy=8
-        this.hint='First bounce is automatic'
+        this.hint='Hit white centres for summit lift'
         this.button=''
       }else if(level && level<ledges.length && !diving && !miss){
         diving=true
@@ -70,6 +74,7 @@ function highJump(ctx){
     },
     tick(dt){
       if(!active)return
+      pulse=Math.max(0,pulse-dt)
       for(const ledge of ledges)ledge.kick*=Math.exp(-10*dt)
       const before=y
       x+=vx*dt
@@ -95,18 +100,33 @@ function highJump(ctx){
         }
         return
       }
-      const aligned=Math.abs(x-target.x)<.72
-      if(level && !diving)this.hint=aligned && y>=target.y+.5?'Drop now!':'Tap above the next animal'
+      const error=Math.abs(x-target.x)
+      const aligned=error<.72
+      if(level && !diving && pulse===0)this.hint=aligned && y>=target.y+.5?'Drop now!':'Tap above the next animal'
       if(before>=target.y+.5 && y<target.y+.5 && aligned){
         y=target.y+.5
         target.kick=1
         burst(target.x,target.y)
+        if(diving && error<=.28){
+          charge++
+          pulse=.42
+          ripple.position.set(x,target.y+.14,0)
+        }
         level++
-        vx=level===ledges.length?1.95:-Math.sign(target.x)*(3.05+.048*level)
-        vy=8.9
         diving=false
-        this.button=level===ledges.length?'':'DROP'
-        this.hint=level===ledges.length?'Summit!':'Tap above the next animal'
+        if(level===ledges.length){
+          const lift=.15*charge
+          vy=Math.sqrt(8.9**2+19.62*lift)
+          const flight=(vy+Math.sqrt(vy*vy-19.62*(summit+.56-y)))/9.81
+          vx=(1.68-x)/flight
+          this.button=''
+          this.hint=charge?'Summit lift +'+lift.toFixed(2)+' m':'Summit!'
+        }else{
+          vx=-Math.sign(target.x)*(3.05+.048*level)
+          vy=8.9
+          this.button='DROP'
+          this.hint=pulse?'Perfect! Lift ×'+charge:'Tap above the next animal'
+        }
       }else if(vy<0 && y<target.y+.5){
         miss=true
         this.button=''
@@ -117,9 +137,17 @@ function highJump(ctx){
     pose(time){
       mountains(center,ledges,time)
       const target=ledges[level]
+      ripple.visible=pulse>0
+      if(ripple.visible){
+        ripple.scale.setScalar(1.35-2.5*pulse)
+        ripple.material.opacity=pulse/.42
+      }
       marker.visible=!!target && !miss
+      bullseye.visible=marker.visible && level>0
       if(target){
         marker.position.set(target.x,target.y+.06,0)
+        bullseye.position.set(target.x,target.y+.09,.06)
+        bullseye.scale.y=.12+.03*Math.sin(time*8)
         marker.material.color.set(Math.abs(x-target.x)<.72 && y>=target.y+.5?teal:gold)
       }
       hero.visible=center<6

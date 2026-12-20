@@ -9,6 +9,14 @@ export function launch(height){
     bounces:0,grounded:false,pitch:0,angularSpeed:0,impact:0}
 }
 
+export function flick(p){
+  if(p.flicked || p.bounces || p.grounded || Math.abs(p.vy)>3)return false
+  p.flicked=true
+  p.vx+=4
+  p.vy+=1
+  return true
+}
+
 function slide(p,dt){
 
   const braking=.46*gravity+drag*p.vx*p.vx

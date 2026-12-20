@@ -22,12 +22,16 @@ async function test(){
     await page.evaluate(()=>document.querySelector('#games').click())
     assert.deepEqual(requests,[])
     await page.evaluate(()=>document.querySelector('#picker').close())
-    for(const id of ids){
-      const result=await page.evaluate(async id=>{
+    for(const [index,id] of ids.entries()){
+      const result=await page.evaluate(async ({id,cup})=>{
         const click=s=>document.querySelector(s).click()
         const tap=()=>click('#play')
-        click('#games')
-        await document.querySelector('[data-game="'+id+'"]').onclick()
+        const next=()=>document.querySelector('#play').onclick({detail:0})
+        if(!cup || id==='squirrel-launch'){
+          click('#games')
+          await document.querySelector(cup?'#tour':'[data-game="'+id+'"]').onclick()
+        }else await next()
+        if(!document.title.includes(document.querySelector('[data-game="'+id+'"]').lastChild.textContent))throw Error('Wrong game '+id)
         let t=performance.now()+200
         const go=n=>{while(n--)frameTest(t+=100)}
         const times={lantern:[1,27,24],'pine-golf':[8,4,30,5,30,5],kite:[12,19,19,19,19,19,19],
@@ -40,16 +44,21 @@ async function test(){
         if(id==='squirrel-launch')t=performance.now()
         for(const n of times[id]){go(n);if(!ended())tap()}
         for(let i=0;i<230&&!ended();i++){
-          if(document.querySelector('#play').textContent==='BOOST!')tap()
+          const play=document.querySelector('#play')
+          if(play.textContent==='BOOST!' || (!play.hidden && play.textContent==='TAIL FLICK!'))tap()
           go(1)
         }
         go(7)
         const label=document.querySelector('#meter').textContent
         if(!ended())throw Error('Did not finish '+id)
-        tap();go(1)
-        if(ended()||document.querySelector('#play').hidden)throw Error('Replay failed '+id)
+        if(cup && id==='pine-golf' && !document.querySelector('output').textContent.includes('5/5 won'))throw Error('Cup tally')
+        if(!cup || id==='pine-golf'){
+          await next()
+          go(1)
+          if(ended()||document.querySelector('#play').hidden)throw Error('Replay failed '+id)
+        }
         return label
-      },id)
+      },{id,cup:!!process.env.OFFLINE && index<5})
       const chunk={lantern:'precision.js','cliff-jump':'vertical.js',kite:'alpine.js','bigfoot-dash':'dash.js','hurdle-dash':'race.js'}
       if(chunk[id])assert.equal(requests.at(-1),chunk[id])
       if(id==='squirrel-launch')assert.deepEqual(requests,[])

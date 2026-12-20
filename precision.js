@@ -64,21 +64,36 @@ function event(id,name){
     }
     let stage='ready',age=0,round=1,aim=0,stopX=0,swing=0
     const action=lantern?'FIRE':shot?'STRIKE':slide?'BRAKE':'DROP'
-    const cue=lantern?'Time the shot to hit the gold centre':shot?'Line up the red dot':slide?'Brake just before the arrow':'Lead the moving basket'
-    let clock=0
+    const cue=lantern?'Fire on gold · chain hits for bonus':shot?'Line up the red dot':slide?'Brake just before the arrow':'Lead the moving basket'
+    let clock=0,chain=0
+    function drift(t){
+      return Math.sin(t*(1.9+.38*round)-1.48)
+    }
     function start(){
       clock=0
       age=0
       stage='aim'
       swing=0
+      ball.visible=true
+      goal.scale.setScalar(1)
       game.hint=round+'/3 · '+cue
       game.button=action
     }
     function award(error,radius){
-      const points=Math.max(0,Math.round(100*(1-error/radius)))
+      let points=Math.max(0,Math.round(100*(1-error/radius)))
+      let label=''
+      if(lantern){
+        chain=points?chain+1:0
+        ball.visible=!points
+        if(points){
+          const bonus=Math.min(100-points,10*(chain-1))
+          points+=bonus
+          label=error<.24?'Bullseye! · ':bonus?chain+' in a row · ':''
+        }
+      }
       game.score+=points
       if(points)burst(ball.position.x,ball.position.y)
-      game.hint=points?'+'+points+' pts':'Missed!'
+      game.hint=points?label+'+'+points+' pts':'Missed!'
       game.button=''
       stage='result'
       age=0
@@ -101,6 +116,18 @@ function event(id,name){
         age+=dt
         const ready=stage==='ready', aiming=stage==='aim', moving=stage==='fly'
         if(stage==='result'){
+          if(lantern){
+            if(chain){
+              const bounce=Math.sin(age*12)*Math.exp(-4*age)
+              goal.scale.setScalar(1+.36*bounce)
+              goal.rotation.z=-1.42*bounce
+              goal.position.x+=dt*4*Math.exp(-6*age)
+              goal.position.y+=dt*1.6
+            }else{
+              ball.position.x+=dt*5.46
+              ball.position.y-=dt*9.81*age
+            }
+          }
           if(age>.85){
             if(round===3){stage='done';finish(game.score)}
             else{round++;start()}
@@ -112,8 +139,18 @@ function event(id,name){
         if(shot){
           if(lantern){
             if(!ready)clock+=dt
-            goal.position.y=2.95+1.6*Math.sin(clock*(1.9+.38*round)-1.48)
-            goal.rotation.z=.13*Math.sin(clock*3)
+            const wave=drift(clock)
+            const weave=(round-1)*.34
+            goal.position.x=2.42+weave*wave*Math.cos(clock*2)
+            goal.position.y=2.95+1.6*wave
+            goal.rotation.z=.18*Math.sin(clock*3)
+            if(!moving){
+              const onTarget=aiming && Math.abs(drift(clock+.716))<.24
+              const marker=guide.children[8]
+              marker.material.color.setHex(onTarget?gold:red)
+              marker.scale.setScalar(onTarget?3.5:1.75)
+              game.button=ready?'START':onTarget?'FIRE!':'FIRE'
+            }
           }
           if(!moving){
             aim=lantern?2.95:3+1.46*Math.sin((ready?0:age)*(2.7+.61*round)-1.4)
@@ -124,7 +161,7 @@ function event(id,name){
           }else swing=Math.min(1,age/.32)
           const t=moving?T.MathUtils.clamp((age-.176)/.54,0,1):0
           ball.position.set(-.53+2.95*t,arc(t),.24)
-          if(t===1)award(Math.abs(aim-goal.position.y),lantern ? .93 : 1)
+          if(t===1)award(Math.hypot(ball.position.x-goal.position.x,aim-goal.position.y),lantern ? .93 : 1)
         }else if(slide){
           const speed=1.6+.45*round
           goal.position.x=[1.38,1.95,1.64][round-1]

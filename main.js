@@ -4,7 +4,7 @@ import * as T from 'three'
 import {bigfoot} from './bigfoot.js'
 import {squirrel} from './squirrel.js'
 import {alps} from './alps.js'
-import {step,advance,launch} from './physics.mjs'
+import {step,advance,launch,flick} from './physics.mjs'
 
 const $=s=>document.querySelector(s)
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,.1,140)
@@ -118,7 +118,8 @@ function loadSports(name){
   chunks.set(name,pending)
   return pending
 }
-let selection=0,loading=false
+const cup=sports.slice(0,5)
+let selection=0,loading=false,round=-1,wins=0,flickTime=-1
 const picker=$('#picker'), games=$('#games'),group=new T.Group()
 scene.add(group)
 let sport=sports[0],event=null
@@ -189,6 +190,8 @@ function resetEvent(){
   reactions.reset()
   group.visible=true
   meter.className=''
+  button.classList.remove('flick')
+  flickTime=-1
   button.dataset.goal=goal(sport)
   mode='ready'; swing=-1; p=null
   timeButton.hidden=false
@@ -220,45 +223,50 @@ sports.forEach((item,i)=>{
   number.textContent=String(i+1).padStart(2,'0')+'  /  Goal '+goal(item)
   tile.append(number,item.name)
   tile.dataset.game=item.id
-  tile.onclick=async()=>{
-    const token=++selection
-    if(item.chunk && !item.create){
-      loading=true
-      games.textContent='Loading…'
-      picker.setAttribute('aria-busy','true')
-      try{
-        const entries=await loadSports(item.chunk)
-        if(token!==selection)return
-        item.create=entries.find(e=>e.id===item.id).create
-      }catch{
-        if(token===selection){
-          $('#loadError').textContent='Could not load '+item.name+'. Select it to retry.'
-          if(!picker.open)picker.showModal()
-        }
-        return
-      }finally{
-        if(token===selection)stopLoading()
-      }
-    }
-    stopLoading()
-    $('#loadError').textContent=''
-    picker.close()
-    sport=item
-    if(location.protocol!=='file:')history.replaceState(null,'','#'+sport.id)
-    document.title='Bigfoot Sports · '+item.name
-    $('#rankingTitle').textContent=item.name+' · Top 20'
-    guest=0
-    try{guest=Number(localStorage[bestKey()])||0}catch{}
-    if(user)user.score=0
-    showBest()
-    if(online)api('state')
-    resetEvent()
-  }
+  tile.onclick=()=>selectSport(item)
   $('#picker nav').append(tile)
 })
+$('#tour').onclick=()=>selectSport(cup[0],0)
+async function selectSport(item,index=-1){
+  const token=++selection
+  if(item.chunk && !item.create){
+    loading=true
+    games.textContent='Loading…'
+    picker.setAttribute('aria-busy','true')
+    try{
+      const entries=await loadSports(item.chunk)
+      if(token!==selection)return
+      item.create=entries.find(e=>e.id===item.id).create
+    }catch{
+      if(token===selection){
+        $('#loadError').textContent='Could not load '+item.name+'. Select it to retry.'
+        if(!picker.open)picker.showModal()
+      }
+      return
+    }finally{
+      if(token===selection)stopLoading()
+    }
+  }
+  $('#loadError').textContent=''
+  picker.close()
+  sport=item
+  round=index
+  stopLoading()
+  if(round===0)wins=0
+  if(location.protocol!=='file:')history.replaceState(null,'','#'+sport.id)
+  document.title='Bigfoot Sports · '+item.name
+  $('#rankingTitle').textContent=item.name+' · Top 20'
+  guest=0
+  try{guest=Number(localStorage[bestKey()])||0}catch{}
+  if(user)user.score=0
+  showBest()
+  if(online)api('state')
+  resetEvent()
+  if(round===0)note.textContent='Bigfoot Cup · Win all five events'
+}
 function stopLoading(){
   loading=false
-  games.textContent=sports.length+' Games'
+  games.textContent=round<0?sports.length+' Games':'Cup '+(round+1)+'/'+cup.length
   picker.removeAttribute('aria-busy')
 }
 picker.oncancel=()=>{selection++;stopLoading()}
@@ -270,7 +278,18 @@ $('#exit').onclick=()=>{selection++;stopLoading();picker.close()}
 picker.onclose=()=>{games.blur();previous=performance.now()}
 function action(){
   if(loading)return
-  if(mode==='end')return resetEvent()
+  if(mode==='end'){
+    if(round<0)return resetEvent()
+    const next=(round+1)%cup.length
+    return selectSport(cup[next],next)
+  }
+  if(mode==='flight'){
+    if(flick(p)){
+      flickTime=time
+      fx.burst(time,2.1+p.x,p.y,true)
+    }
+    return
+  }
   delete button.dataset.goal
   if(event){
     mode='playing';timeButton.hidden=true;ranks.disabled=true
@@ -289,7 +308,7 @@ function action(){
   }
 }
 addEventListener('pointerdown',e=>{if(!board.open && !picker.open && (e.target===canvas || e.target===button) && e.isPrimary && e.button===0)action()})
-button.onclick=e=>{if(e.detail===0)action()}
+button.onclick=e=>{if(e.detail===0)return action()}
 onkeydown=e=>{
   if(board.open || picker.open || e.target===games || e.target===ranks || e.target===timeButton)return
   if(e.code==='Space'||e.code==='Enter'){
@@ -324,7 +343,14 @@ function finish(result){
     }
   }
   button.hidden=false
+  button.classList.remove('flick')
   button.textContent='PLAY AGAIN'
+  if(round>=0){
+    if(won)wins++
+    const last=round===cup.length-1
+    button.textContent=last?'PLAY CUP AGAIN':'NEXT · '+cup[round+1].name
+    note.textContent=(last?'Cup complete':sport.name)+' · '+wins+'/'+cup.length+' won'
+  }
 }
 function tick(){
   time+=step;age+=step
@@ -338,12 +364,22 @@ function tick(){
     dropY=release-4.905*age*age
     if(previousSwing<.55 && swing>=.55){
       p=launch(dropY)
-      if(p){mode='flight';age=0;fx.burst(time,2.1,dropY,true)}
+      if(p){
+        mode='flight';age=0
+        note.textContent='Flick your tail at the peak'
+        button.textContent='TAIL FLICK!'
+        button.classList.add('flick')
+        fx.burst(time,2.1,dropY,true)
+      }
     }
     if(dropY<=.5){dropY=.5;finish()}
   }else if(mode==='flight'){
     const before=p.bounces
     advance(p)
+    const hidden=!!p.flicked || p.bounces>0 || Math.abs(p.vy)>3
+    if(button.hidden!==hidden)button.hidden=hidden
+    if(p.flicked && time-flickTime<.8)note.textContent='Tailwind!'
+    else if(p.vy< -3 || p.bounces || p.flicked)note.textContent=''
     if(p.bounces!==before)fx.burst(time,2.1+p.x,.1,false)
     if(!p.vx)finish()
   }
@@ -391,6 +427,8 @@ function launchPose(){
   const x=2.1+(p?.x||0),y=p?p.y:mode==='ready'?idleHeight():dropY
   nut.position.set(x,y,0)
   nut.rotation.z=(p?.pitch||0)*T.MathUtils.smoothstep(y,.5,1.5)
+  if(flickTime>=0 && !reducedMotion.matches && time-flickTime<.5)
+    nut.rotation.z-=2*Math.PI*T.MathUtils.smoothstep(time-flickTime,0,.5)
   if(p && meter.textContent!==meters(p.x))meter.textContent=meters(p.x)
   const zoom=p?T.MathUtils.smoothstep(age,0,.75)*T.MathUtils.smoothstep(p.vx,0,12):0
   const portrait=camera.aspect<.86

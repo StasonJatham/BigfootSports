@@ -10,18 +10,22 @@ From the source folder run `npm test` to check physics and accounts. To rebuild 
 
 The game starts with local daytime lighting. Tap the time button between rounds to cycle through Day, Sunset and Night. Your manual choice is saved on this device.
 
+## Bigfoot Cup
+
+Open **15 Games** and choose **Bigfoot Cup**. Play Squirrel Launch, Lantern Rush, High Jump, Kite Trek and Pine Golf in order. Each win earns one point in the Cup. Choose Next after each result, even if you missed the goal. The Cup tally lasts for this run. Individual scores still count toward personal bests and leaderboards. Reloading or selecting a single event leaves the Cup.
+
 ## 15 Games
 
 Open the yellow game menu to switch sports. Selecting a sport starts a fresh round. Reach the goal shown on the menu to win. Your personal best is saved even if you miss the goal. Tap the playfield, press Space or use the action button.
 
 | Sport | How to play |
 | --- | --- |
-| Squirrel Launch | Drop, then swing near shoulder height. |
-| Lantern Rush | Time your snowball to intercept the moving gold centre. |
-| Kite Trek | Spend lift charges to fly through crystals and recharge. |
-| Pine Golf | Lock the angle, then set the power to land close to the flag. |
+| Squirrel Launch | Drop, swing near shoulder height, then tap Tail Flick at the peak for extra distance. |
+| Lantern Rush | Fire when the guide turns gold. Chain hits for bonus points. |
+| Kite Trek | Ride the jay. A flap costs 30% energy. Descend or collect crystals to recharge. |
+| Pine Golf | Lock angle and power. Fly through the ring and land on the green to bank up to 25 bonus points. |
 | Bigfoot Dash | Tap when the arrows over a bird turn green. Chain lifts to fly 120 metres. |
-| High Jump | Ride the animal boosts up the cliff. Tap to drop when you are above the next animal. |
+| High Jump | Ride the animal boosts up the cliff. Tap to drop above the next animal. Centre hits add height to the summit jump. |
 | Trampoline | Boost just before each trampoline landing. |
 | Cloud Climb | Jump when the next cloud turns green. |
 | Cliff Dive | Lock the squirrel upright after full flips. |

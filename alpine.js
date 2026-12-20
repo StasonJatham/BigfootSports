@@ -11,9 +11,21 @@ function view(camera,x,y,width){
 const glide={id:'kite',name:'Kite Trek',unit:'m',create({group,hero,nut,camera,burst,finish}){
   const wing=new T.Group()
   group.add(wing)
+  const feathers=[]
+  const oval=new T.SphereGeometry(1,14,10)
+  piece(wing,oval,navy,0,1.3).scale.set(.8,.33,.36)
+  piece(wing,oval,teal,.48,1.52).scale.set(.41,.4,.38)
+  piece(wing,oval,gold,.87,1.45).scale.set(.26,.09,.19)
+  piece(wing,oval,navy,-.76,1.38).scale.set(.44,.07,.29)
   for(const s of [-1,1]){
+    piece(wing,oval,0xfffcdd,.65,1.59,s*.29).scale.set(.17,.18,.11)
+    piece(wing,oval,navy,.72,1.59,s*.38).scale.set(.065,.098,.045)
+    const fan=new T.Group()
+    feathers.push(fan)
+    wing.add(fan)
+    fan.position.set(0,1.31,s*.23)
     for(let i=0;i<5;i++){
-      const panel=piece(wing,new T.SphereGeometry(1,12,8),[red,gold,0xfffcdd,teal,navy][i],-.14*i,1.31-.042*i,s*(.42+.18*i))
+      const panel=piece(fan,oval,[red,gold,0xfffcdd,teal,navy][i],-.14*i,-.042*i,s*(.38+.22*i))
       panel.scale.set(.55-.03*i,.075,.64)
       panel.rotation.y=-s*.63
     }
@@ -30,26 +42,27 @@ const glide={id:'kite',name:'Kite Trek',unit:'m',create({group,hero,nut,camera,b
   })
   piece(group,new T.CylinderGeometry(.067,.067,6,12),navy,86,3,-1)
   piece(group,new T.BoxGeometry(1.3,.68,.06),red,86.6,5.6,-1)
-  let x=0,y=3.3,vy=0,fuel=3,active=false,cool=0,flash=0
+  let x=0,y=3.3,vy=0,energy=100,active=false,cool=0,flash=0
   return {
     get score(){return x},
-    get button(){return !active?'GLIDE':fuel?'LIFT  '+fuel+'/3':''},
-    get hint(){return !active?'Collect crystals to recharge':flash>0?'Crystal caught!':fuel?'Tap to lift · save your charges':'Out of lift · glide to a crystal'},
+    get button(){return !active?'GLIDE':'LIFT  '+Math.floor(energy)+'%'},
+    get hint(){return !active?'Ride the jay · crystals restore energy':flash>0?'Crystal caught!':energy>=30?'Tap to flap · costs 30%':'Glide to recharge'},
     tap(){
       if(!active){active=true;vy=2;return}
-      if(cool>0||!fuel)return
-      fuel--;cool=.28;vy=5.1
+      if(cool>0||energy<30)return
+      energy-=30;cool=.35;vy=5.1
     },
     tick(dt){
       if(!active)return
       cool-=dt;flash-=dt
       x=Math.min(86,x+6.6*dt)
       vy=Math.max(-2.35,vy-6.2*dt)
+      if(vy<0)energy=Math.min(100,energy-vy*dt*4)
       y+=vy*dt
       if(y>5.7){y=5.7;vy=0}
       for(const cell of cells){
         if(cell.visible && Math.hypot(cell.position.x-x,cell.position.y-y)<.92){
-          cell.visible=false;fuel=Math.min(3,fuel+1);flash=.52;burst(x,y)
+          cell.visible=false;energy=Math.min(100,energy+30);flash=.52;burst(x,y)
         }
       }
       if(y<=.5||x===86)finish(y<=.5?Math.min(x,85.9):x)
@@ -63,6 +76,9 @@ const glide={id:'kite',name:'Kite Trek',unit:'m',create({group,hero,nut,camera,b
       nut.userData.pose(time,true,{vx:6.6,vy,y,bounces:0})
       wing.position.copy(nut.position)
       wing.rotation.set(.13*Math.sin(4*time),.18,vy*.065)
+      const stroke=.14*Math.sin(5*time)+Math.max(0,cool/.35)*Math.sin(cool*18)
+      feathers[0].rotation.x=stroke
+      feathers[1].rotation.x=-stroke
       for(const cell of cells)cell.children[0].rotation.y=time*3
       view(camera,x+2.35,3.3,13.4)
     }
@@ -79,13 +95,17 @@ const golf={id:'pine-golf',name:'Pine Golf',unit:'pts',create({group,hero,nut,ca
   piece(island,new T.CylinderGeometry(1.25,1.22,.1,20),teal,0,-.05)
   piece(island,new T.CylinderGeometry(.39,.39,.025,20),gold)
   const rise=piece(group,new T.ConeGeometry(.58,2,12),0x6ab6ea,.62,1,-.15)
+  const ring=piece(group,new T.TorusGeometry(.56,.074,8,24),gold)
+  ring.rotation.y=.89
   const tee=piece(group,new T.CylinderGeometry(.075,.12,1.12,10),navy,-1.7,.56)
   for(let i=0;i<16;i++)piece(trail,new T.SphereGeometry(.05,8,6),i===15?gold:navy)
   let hole=0,stage='ready',age=0,angle=.78,speed=6.7,hang=0,hitY=0,score=0,points=0
   function setup(){
     island.position.set([2.35,3,2.8][hole],[.28,.97,1.6][hole],0)
-    rise.scale.y=[.66,1.1,1.38][hole]
+    rise.scale.y=[.66,1.1,1.33][hole]
     rise.position.y=rise.scale.y
+    ring.position.set(rise.position.x,[2.61,3.04,3.42][hole],0)
+    ring.visible=true
     age=0;angle=.78;speed=6.7
   }
   setup()
@@ -100,10 +120,10 @@ const golf={id:'pine-golf',name:'Pine Golf',unit:'pts',create({group,hero,nut,ca
     get score(){return score},
     get button(){return ({ready:'TEE OFF',angle:'LOCK ANGLE',power:'DRIVE'})[stage]||''},
     get hint(){
-      if(stage==='ready')return 'Clear the ice · land by the flag'
-      if(stage==='result')return points?'+'+points+' pts':'Missed the green'
+      if(stage==='ready')return 'Fly through gold · land by the flag'
+      if(stage==='result')return points?(ring.visible?'':'Ring bonus · ')+'+'+points+' pts':'Missed the green'
       if(stage==='blocked')return 'Hit the ice!'
-      if(stage==='fly')return ''
+      if(stage==='fly')return ring.visible?'':'Ring! Land to bank it'
       return 'Hole '+(hole+1)+'/3 · '+(stage==='angle'?Math.round(angle*180/Math.PI)+'° · aim high':'Tap when the arc lands on gold')
     },
     tap(){
@@ -141,9 +161,15 @@ const golf={id:'pine-golf',name:'Pine Golf',unit:'pts',create({group,hero,nut,ca
         const t=Math.max(0,age-.176)
         place(ball,Math.min(t,hang))
         ball.rotation.z=-t*6
-        if(Math.abs(ball.position.x-rise.position.x)<.22 && ball.position.y<rise.scale.y*2+.16){
+        const dx=Math.abs(ball.position.x-rise.position.x)
+        const height=rise.scale.y*2
+        if(ring.visible && dx<.04 && Math.abs(ball.position.y-ring.position.y)<.46){
+          ring.visible=false
+          burst(ring.position.x,ring.position.y)
+        }
+        if(ball.position.y<height+.22 && dx<.22+.58*Math.max(0,1-ball.position.y/height)){
           hitY=ball.position.y;age=0;stage='blocked'
-        }else if(t>=hang)award(onGreen?Math.min(100,Math.round(115-75*error)):0)
+        }else if(t>=hang)award(onGreen?Math.min(100,Math.round((ring.visible?100:125)-75*error)):0)
       }
     },
     pose(time){
