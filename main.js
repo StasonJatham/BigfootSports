@@ -1,0 +1,409 @@
+import {results} from './results.js'
+import {effects} from './effects.js'
+import * as T from 'three'
+import {bigfoot} from './bigfoot.js'
+import {squirrel} from './squirrel.js'
+import {alps} from './alps.js'
+import {step,advance,launch} from './physics.mjs'
+
+const $=s=>document.querySelector(s)
+const scene=new T.Scene(), camera=new T.PerspectiveCamera(43,1,.1,140)
+const mobile=matchMedia('(pointer:coarse)').matches
+const compact=(new URLSearchParams(location.search).get('detail')??(mobile?'fast':'full'))==='fast'
+const detail=$('#detail')
+detail.textContent=compact?'Use full detail · reload':'Use performance mode · reload'
+detail.onclick=()=>{
+  const url=new URL(location.href)
+  url.searchParams.set('detail',compact?'full':'fast')
+  location.href=url.href
+}
+const renderer=new T.WebGLRenderer({canvas:$('canvas'),antialias:!compact || devicePixelRatio<1.4,powerPreference:mobile?'default':'high-performance'})
+renderer.shadowMap.enabled=!compact
+renderer.shadowMap.type=T.PCFSoftShadowMap
+const period={value:0},edgeColor={value:new T.Color()}
+scene.fog=new T.Fog(0xffffff,15,75)
+const sun=new T.DirectionalLight(0xffe6ce,2.15)
+sun.castShadow=!compact
+sun.shadow.mapSize.setScalar(mobile?512:1024)
+Object.assign(sun.shadow.camera,{left:-7,right:7,bottom:-7,top:7,far:48})
+sun.shadow.normalBias=.018
+const hero=bigfoot(true,compact), nut=squirrel(compact), landscape=alps(scene,period,compact)
+const fill=new T.HemisphereLight()
+scene.add(hero,nut,sun,sun.target,fill)
+const rim=new T.DirectionalLight(0xffbf80,2.1)
+rim.position.set(5,3,-6)
+scene.add(rim)
+const fx=effects(scene,hero,nut,edgeColor)
+const reactions=results(scene,hero,nut,camera)
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let won=false,endTime=0
+const timeButton=$('#time')
+const periods=[
+  ['Day',0xc7ebff,0xfff9eb,0xeaf6ff,0xc3dfff,0xffedb5],
+  ['Sunset',0xffdfcf,0xffe6ce,0xdde6ff,0xd1bbec,0xffbf80],
+  ['Night',0x444885,0x93bdff,0x8097eb,0x7565be,0x79deff]
+]
+function setPeriod(index){
+  period.value=index
+  const [name,fog,key,sky,snow,back]=periods[index]
+  timeButton.textContent=name
+  timeButton.setAttribute('aria-label',name+' · Switch to '+periods[(index+1)%3][0])
+  scene.fog.color.set(fog)
+  sun.color.set(key)
+  fill.color.set(sky)
+  fill.groundColor.set(snow)
+  fill.intensity=index===2?1.05:1.47
+  rim.color.set(back)
+  edgeColor.value.set(back)
+}
+const hour=new Date().getHours()
+let start=hour<6||hour>=20?2:hour>=17?1:0
+try{
+  const saved=localStorage.bigfootTime
+  if(['0','1','2'].includes(saved))start=Number(saved)
+}catch{}
+setPeriod(start)
+timeButton.onclick=()=>{
+  setPeriod((period.value+1)%3)
+  try{localStorage.bigfootTime=period.value}catch{}
+}
+const canvas=renderer.domElement
+let quality=1,widePhone=false
+function resize(){
+  const w=canvas.clientWidth,h=canvas.clientHeight
+  if(!w || !h)return
+  camera.aspect=w/h
+  widePhone=h<=500 && w>h
+  camera.updateProjectionMatrix()
+  const pixels=compact||mobile?750000:3000000
+  renderer.setDrawingBufferSize(w,h,quality*Math.min(devicePixelRatio,1.75,Math.sqrt(pixels/(w*h))))
+}
+new ResizeObserver(resize).observe(canvas)
+resize()
+const button=$('#play'),note=$('output'),meter=$('#meter')
+const board=$('dialog'), ranks=$('#ranks'), form=$('form')
+const sports=[
+  ['squirrel-launch','Squirrel Launch',100],
+  ['lantern','Lantern Rush',150,'precision','pts'],
+  ['cliff-jump','High Jump',37.9,'vertical'],
+  ['kite','Kite Trek',86,'alpine'],
+  ['pine-golf','Pine Golf',150,'alpine','pts'],
+  ['bigfoot-dash','Bigfoot Dash',120,'dash'],
+  ['high-jump','Trampoline',8,'vertical'],
+  ['cloud-climb','Cloud Climb',27.6,'vertical'],
+  ['cliff-dive','Cliff Dive',150,'vertical','pts'],
+  ['hurdle-dash','Hurdle Dash',180,'race'],
+  ['sky-rings','Sky Rings',180,'race'],
+  ['ski-slalom','Ski Slalom',180,'race'],
+  ['snowball','Snowball Strike',150,'precision','pts'],
+  ['curling','Ice Curling',150,'precision','pts'],
+  ['hoops','Acorn Hoops',150,'precision','pts']
+].map(([id,name,target,chunk,unit='m'])=>({id,name,target,chunk,unit}))
+const goal=item=>item.target+' '+item.unit
+const chunks=new Map()
+function loadSports(name){
+  if(chunks.has(name))return chunks.get(name)
+  const pending=new Promise((resolve,reject)=>{
+    const script=document.createElement('script')
+    script.src='sports/'+name+'.js'
+    script.onload=()=>{
+      const entries=script.sports
+      script.remove()
+      if(!entries || !sports.filter(item=>item.chunk===name).every(item=>entries.some(e=>e.id===item.id)))return reject()
+      resolve(entries)
+    }
+    script.onerror=()=>{script.remove();reject()}
+    document.head.append(script)
+  }).catch(error=>{chunks.delete(name);throw error})
+  chunks.set(name,pending)
+  return pending
+}
+let selection=0,loading=false
+const picker=$('#picker'), games=$('#games'),group=new T.Group()
+scene.add(group)
+let sport=sports[0],event=null
+const meters=x=>sport.unit==='m'?x.toFixed(1)+' m':Math.round(x)+' pts'
+button.dataset.goal=goal(sport)
+const bestKey=()=>sport===sports[0]?'bigfootBest':'best-'+sport.id
+let guest=0,user=null,request=0
+try{guest=Number(localStorage[bestKey()])||0}catch{}
+function showBest(){
+  $('#best').textContent=meters(user?.score??guest)
+}
+showBest()
+async function api(path,data){
+  const id=++request
+  const post=data!==undefined
+  try{
+    const response=await fetch('/api/'+path+'?game='+sport.id,post?{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+    }:{cache:'no-store'})
+    const result=await response.json()
+    if(id!==request)return
+    if(!response.ok){
+      if(response.status===401){user=null;showBest();form.hidden=false;$('#account').hidden=true}
+      throw Error(result.error)
+    }
+    user=result.user
+    showBest()
+    $('#status').textContent=''
+    form.hidden=!!user
+    if(post)form.reset()
+    $('#account').hidden=!user
+    $('#account p').textContent=user?user.username+' · '+meters(user.score):''
+    const list=$('ol')
+    list.replaceChildren()
+    for(const entry of result.leaderboard){
+      const row=document.createElement('li'),score=document.createElement('span')
+      if(user?.username===entry.username)row.className='me'
+      score.textContent=meters(entry.score)
+      row.append(entry.username,score)
+      list.append(row)
+    }
+    if(!list.children.length)list.textContent='No scores yet.'
+  }catch(error){
+    if(id!==request)return
+    $('#status').textContent=error instanceof TypeError || error instanceof SyntaxError?'Leaderboard unavailable. You can play as a guest.':error.message
+    if(path==='score')note.textContent='Score not saved. Check your account.'
+  }
+}
+const online=location.protocol!=='file:'
+if(online){
+  $('#ranks small').textContent='LEADERBOARD'
+  if(!sports.some(item=>item.id===location.hash.slice(1)))api('state')
+}else ranks.disabled=true
+ranks.onclick=()=>{
+  board.showModal()
+  api('state')
+}
+$('#close').onclick=()=>board.close()
+board.onclose=()=>{form.reset();ranks.blur()}
+form.onsubmit=async e=>{
+  e.preventDefault()
+  const data=Object.fromEntries(new FormData(form))
+  await api(e.submitter?.value||'login',data)
+}
+$('#logout').onclick=()=>api('logout',{})
+let mode='ready',age=0,time=0,swing=-1,p=null,dropY=4.8,release=4.8
+function resetEvent(){
+  reactions.reset()
+  group.visible=true
+  meter.className=''
+  button.dataset.goal=goal(sport)
+  mode='ready'; swing=-1; p=null
+  timeButton.hidden=false
+  ranks.disabled=!online
+  meter.textContent=note.textContent=''
+  button.hidden=false
+  button.textContent='DROP SQUIRREL'
+  group.traverse(o=>{
+    o.geometry?.dispose()
+    o.material?.dispose()
+  })
+  group.clear()
+  hero.visible=nut.visible=true
+  event=sport.create?.({group,hero,nut,camera,compact,finish,burst:(x,y)=>fx.burst(time,x,y,true)})
+  if(event)eventHUD()
+  previous=performance.now();lag=0
+}
+function eventHUD(){
+  const hint=event.hint||''
+  if(note.textContent!==hint)note.textContent=hint
+  const action=event.button
+  if(button.textContent!==action)button.textContent=action
+  if(button.hidden!==!action)button.hidden=!action
+  const label=mode==='ready'?'':meters(event.score)
+  if(meter.textContent!==label)meter.textContent=label
+}
+sports.forEach((item,i)=>{
+  const tile=document.createElement('button'),number=document.createElement('small')
+  number.textContent=String(i+1).padStart(2,'0')+'  /  Goal '+goal(item)
+  tile.append(number,item.name)
+  tile.dataset.game=item.id
+  tile.onclick=async()=>{
+    const token=++selection
+    if(item.chunk && !item.create){
+      loading=true
+      games.textContent='Loading…'
+      picker.setAttribute('aria-busy','true')
+      try{
+        const entries=await loadSports(item.chunk)
+        if(token!==selection)return
+        item.create=entries.find(e=>e.id===item.id).create
+      }catch{
+        if(token===selection){
+          $('#loadError').textContent='Could not load '+item.name+'. Select it to retry.'
+          if(!picker.open)picker.showModal()
+        }
+        return
+      }finally{
+        if(token===selection)stopLoading()
+      }
+    }
+    stopLoading()
+    $('#loadError').textContent=''
+    picker.close()
+    sport=item
+    if(location.protocol!=='file:')history.replaceState(null,'','#'+sport.id)
+    document.title='Bigfoot Sports · '+item.name
+    $('#rankingTitle').textContent=item.name+' · Top 20'
+    guest=0
+    try{guest=Number(localStorage[bestKey()])||0}catch{}
+    if(user)user.score=0
+    showBest()
+    if(online)api('state')
+    resetEvent()
+  }
+  $('#picker nav').append(tile)
+})
+function stopLoading(){
+  loading=false
+  games.textContent=sports.length+' Games'
+  picker.removeAttribute('aria-busy')
+}
+picker.oncancel=()=>{selection++;stopLoading()}
+games.onclick=()=>{
+  for(const tile of $('#picker nav').children)tile.setAttribute('aria-pressed',tile.dataset.game===sport.id)
+  picker.showModal()
+}
+$('#exit').onclick=()=>{selection++;stopLoading();picker.close()}
+picker.onclose=()=>{games.blur();previous=performance.now()}
+function action(){
+  if(loading)return
+  if(mode==='end')return resetEvent()
+  delete button.dataset.goal
+  if(event){
+    mode='playing';timeButton.hidden=true;ranks.disabled=true
+    event.tap()
+    if(mode!=='end')eventHUD()
+    return
+  }
+  if(mode==='ready'){
+    release=dropY=idleHeight(); timeButton.hidden=true;ranks.disabled=true;mode='drop';age=0;previous=performance.now();lag=0
+    button.textContent='SWING!'
+    note.textContent=mobile?'Tap at shoulder height':'Swing at shoulder height'
+  }else if(mode==='drop' && swing<0){
+    swing=0
+    button.hidden=true
+    note.textContent=''
+  }
+}
+addEventListener('pointerdown',e=>{if(!board.open && !picker.open && (e.target===canvas || e.target===button) && e.isPrimary && e.button===0)action()})
+button.onclick=e=>{if(e.detail===0)action()}
+onkeydown=e=>{
+  if(board.open || picker.open || e.target===games || e.target===ranks || e.target===timeButton)return
+  if(e.code==='Space'||e.code==='Enter'){
+    e.preventDefault()
+    if(!e.repeat)action()
+  }
+}
+const idleHeight=()=>4.8+.085*Math.sin(time*3)
+function finish(result){
+  timeButton.hidden=false;ranks.disabled=!online;mode='end'
+  const raw=result??p?.x??0
+  won=event?.won??(raw>=sport.target)
+  const digits=sport.unit==='pts'?0:1
+  const score=Number((won?raw:Math.min(raw,sport.target-10**-digits)).toFixed(digits))
+  endTime=time
+  group.visible=false
+  const title=document.createElement('strong')
+  title.textContent=won?'YOU WIN!':'SO CLOSE!'
+  if(!won && score<sport.target*.7)title.textContent='TRY AGAIN!'
+  meter.className=won?'win':'loss'
+  meter.replaceChildren(title,meters(score))
+  const improved=score>(user?.score??guest)
+  const gap=meters(Math.max(0,sport.target-score))
+  note.textContent=won?(improved?'New personal best!':sport.name+' complete!'):
+    (improved?'New best · ':'')+gap+' short of goal'
+  if(improved){
+    if(user)api('score',{username:user.username,score})
+    else{
+      guest=score
+      showBest()
+      try{localStorage[bestKey()]=guest}catch{}
+    }
+  }
+  button.hidden=false
+  button.textContent='PLAY AGAIN'
+}
+function tick(){
+  time+=step;age+=step
+  if(event){
+    if(mode!=='end')event.tick(step)
+    return
+  }
+  const previousSwing=swing
+  if(swing>=0)swing=Math.min(1,swing+step/(swing<.55 ? .29 : .4))
+  if(mode==='drop'){
+    dropY=release-4.905*age*age
+    if(previousSwing<.55 && swing>=.55){
+      p=launch(dropY)
+      if(p){mode='flight';age=0;fx.burst(time,2.1,dropY,true)}
+    }
+    if(dropY<=.5){dropY=.5;finish()}
+  }else if(mode==='flight'){
+    const before=p.bounces
+    advance(p)
+    if(p.bounces!==before)fx.burst(time,2.1+p.x,.1,false)
+    if(!p.vx)finish()
+  }
+}
+let previous=0,lag=0,samples=0,elapsed=0
+document.addEventListener('visibilitychange',()=>{
+  previous=performance.now()
+  renderer.setAnimationLoop(document.hidden?null:frame)
+})
+function frame(now){
+  if(loading || picker.open || board.open){previous=now;return}
+  const idle=mode==='ready'||(mode==='end' && time-endTime>2.8)
+  const dt=now-previous
+  if(dt<0 || (idle && dt<(mobile?40:31)))return
+
+  if((compact||mobile) && !idle && mode!=='end' && dt<100){
+    elapsed+=dt
+    if(++samples===30){
+      const next=elapsed>850?Math.max(.65,quality-.15):elapsed<550?Math.min(1,quality+.05):quality
+      if(next!==quality){quality=next;resize()}
+      elapsed=samples=0
+    }
+  }
+  lag+=Math.min(.1,dt/1000)*(mode==='flight' && age<.13 ? .42 : 1)
+  previous=now
+  while(lag>=step){tick();lag-=step}
+  if(mode==='end'){
+    reactions.pose(won,reducedMotion.matches?3:time-endTime,time)
+    landscape(0,camera.aspect)
+  }else if(event){
+    event.pose(time)
+    eventHUD()
+    landscape(camera.position.x,camera.aspect)
+  }else launchPose()
+  const {x,y}=nut.position
+  sun.target.position.set(x,y*.5,0)
+  sun.position.set(x+6,19+y*.5,9)
+  fx.update(time,camera)
+  renderer.render(scene,camera)
+}
+function launchPose(){
+  hero.visible=!p || p.x<12*camera.aspect+5
+  if(hero.visible)hero.userData.pose(time,Math.max(0,swing),mode==='drop'?dropY:p?p.y:undefined)
+  nut.userData.pose(time,mode==='flight',p,mode==='drop'?9.81*age:0)
+  const x=2.1+(p?.x||0),y=p?p.y:mode==='ready'?idleHeight():dropY
+  nut.position.set(x,y,0)
+  nut.rotation.z=(p?.pitch||0)*T.MathUtils.smoothstep(y,.5,1.5)
+  if(p && meter.textContent!==meters(p.x))meter.textContent=meters(p.x)
+  const zoom=p?T.MathUtils.smoothstep(age,0,.75)*T.MathUtils.smoothstep(p.vx,0,12):0
+  const portrait=camera.aspect<.86
+  const z=Math.max(portrait?10.7:9.6,6.35/camera.aspect)+zoom*(portrait?4:3)
+  const startX=widePhone?1.8:portrait ? .4 : .45
+  const cx=p?x+(startX-2.1)*(1-zoom)+zoom*Math.min(1.9,camera.aspect*2.6):startX
+  const base=portrait?2.45:2.25
+  const cy=p?base+Math.log1p(Math.exp(3*(y-.55-base)))/3:base
+  const drift=(1-zoom)*Math.min(1,camera.aspect)*(.16+.026*Math.sin(time*.6))
+  camera.position.set(cx+z*drift,cy+z*(.072+.06*zoom),z*Math.sqrt(1-drift*drift))
+  camera.lookAt(cx,cy,0)
+  landscape(cx,camera.aspect)
+}
+const selected=sports.find(item=>item.id===location.hash.slice(1))
+if(selected)document.querySelector('[data-game="'+selected.id+'"]').click()
+renderer.setAnimationLoop(frame)

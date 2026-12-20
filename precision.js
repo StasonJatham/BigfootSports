@@ -1,0 +1,165 @@
+import * as T from 'three'
+
+import {piece,cylinder,acorn} from './props.js'
+
+const red=0xff3537, ice=0xe6faff, navy=0x143964, gold=0xffbc22
+function target(group,flat){
+  for(const [i,color] of [navy,ice,red,ice,gold].entries()){
+    const layer=cylinder(group,1-i*.2,i?.012:.07,color,0)
+    if(flat)layer.position.y=i*.014
+    else{
+      layer.rotation.x=Math.PI/2
+      layer.position.z=i*.015
+    }
+  }
+  if(!flat){
+    piece(group,new T.BoxGeometry(.14,3,.14),navy,0,-1.45,-.14)
+    piece(group,new T.BoxGeometry(.86,.12,.58),navy,0,-2.94,-.14)
+  }
+}
+function stone(group){
+  cylinder(group,.36,.19,navy)
+  cylinder(group,.375,.055,ice)
+  cylinder(group,.31,.06,red,.11)
+  cylinder(group,.052,.13,red,.19)
+  piece(group,new T.BoxGeometry(.3,.07,.095),red,.05,.27)
+}
+function basket(group){
+  piece(group,new T.TorusGeometry(.61,.055,8,36),red).rotation.x=Math.PI/2
+  const net=new T.CylinderGeometry(.6,.32,.72,12,3,true)
+  group.add(new T.LineSegments(new T.WireframeGeometry(net),new T.LineBasicMaterial({color:ice})))
+  group.children[1].position.y=-.37
+  cylinder(group,.34,.075,navy,-.73)
+  cylinder(group,.13,.44,red,-.97)
+  cylinder(group,.39,.09,navy,-1.23)
+}
+function event(id,name){
+  return {id,name,unit:'pts',create({group,hero,nut,camera,finish,burst}){
+    const lantern=id==='lantern', shot=lantern||id==='snowball', slide=id==='curling'
+    const goal=new T.Group(), ball=new T.Group(), guide=new T.Group()
+    group.add(goal,ball,guide)
+    if(shot){
+      if(lantern){
+        piece(goal,new T.SphereGeometry(.65,16,12),red).scale.y=1.12
+        for(const y of [-.65,.65])cylinder(goal,.32,.13,navy,y)
+        for(const y of [-.5,.5])cylinder(goal,.496,.062,gold,y)
+        piece(goal,new T.TorusGeometry(.23,.044,8,24),gold,0,.84)
+        piece(goal,new T.CylinderGeometry(.11,.18,.38,12),gold,0,-.88)
+        piece(goal,new T.SphereGeometry(.244,16,10),gold,0,0,.625)
+        piece(goal,new T.TorusGeometry(.3,.038,8,24),ice,0,0,.604)
+      }else target(goal,false)
+      goal.position.set(2.42,3,0)
+      piece(ball,new T.IcosahedronGeometry(.21,2),ice)
+      for(let i=1;i<=9;i++)piece(guide,new T.SphereGeometry(.052,8,6),i===9?red:navy)
+    }else if(slide){
+      target(goal,true)
+      goal.position.set(1.38,.04,0)
+      stone(ball)
+      piece(guide,new T.ConeGeometry(.14,.28,8),red,0,1.1).rotation.z=Math.PI
+    }else{
+      basket(goal)
+      goal.position.set(1.15,1.28,0)
+      acorn(ball)
+      for(let i=0;i<6;i++)piece(guide,new T.SphereGeometry(.04,8,6),navy,1.15,2.1+i*.36)
+    }
+    let stage='ready',age=0,round=1,aim=0,stopX=0,swing=0
+    const action=lantern?'FIRE':shot?'STRIKE':slide?'BRAKE':'DROP'
+    const cue=lantern?'Time the shot to hit the gold centre':shot?'Line up the red dot':slide?'Brake just before the arrow':'Lead the moving basket'
+    let clock=0
+    function start(){
+      clock=0
+      age=0
+      stage='aim'
+      swing=0
+      game.hint=round+'/3 · '+cue
+      game.button=action
+    }
+    function award(error,radius){
+      const points=Math.max(0,Math.round(100*(1-error/radius)))
+      game.score+=points
+      if(points)burst(ball.position.x,ball.position.y)
+      game.hint=points?'+'+points+' pts':'Missed!'
+      game.button=''
+      stage='result'
+      age=0
+    }
+    function arc(t){
+      return 1.35+(aim-1.35)*t+1.43*t*(1-t)
+    }
+    const game={
+      score:0,hint:cue,button:'START',
+      tap(){
+        if(stage==='ready')start()
+        else if(stage==='aim'){
+          stopX=ball.position.x
+          stage='fly'
+          game.button=''
+          age=0
+        }
+      },
+      tick(dt){
+        age+=dt
+        const ready=stage==='ready', aiming=stage==='aim', moving=stage==='fly'
+        if(stage==='result'){
+          if(age>.85){
+            if(round===3){stage='done';finish(game.score)}
+            else{round++;start()}
+          }
+          return
+        }
+        if(stage==='done')return
+        guide.visible=ready||aiming
+        if(shot){
+          if(lantern){
+            if(!ready)clock+=dt
+            goal.position.y=2.95+1.6*Math.sin(clock*(1.9+.38*round)-1.48)
+            goal.rotation.z=.13*Math.sin(clock*3)
+          }
+          if(!moving){
+            aim=lantern?2.95:3+1.46*Math.sin((ready?0:age)*(2.7+.61*round)-1.4)
+            guide.children.forEach((dot,i)=>{
+              const t=(i+1)/9
+              dot.position.set(-.53+t*2.95,arc(t),.27)
+            })
+          }else swing=Math.min(1,age/.32)
+          const t=moving?T.MathUtils.clamp((age-.176)/.54,0,1):0
+          ball.position.set(-.53+2.95*t,arc(t),.24)
+          if(t===1)award(Math.abs(aim-goal.position.y),lantern ? .93 : 1)
+        }else if(slide){
+          const speed=1.6+.45*round
+          goal.position.x=[1.38,1.95,1.64][round-1]
+          guide.position.x=goal.position.x
+          if(!moving)swing=ready?0:Math.min(1,age/.3)
+          const t=Math.min(age,speed/6)
+          const x=moving?stopX+t*(speed-3*t):-.53+speed*Math.max(0,(ready?0:age)-.16)
+          ball.position.set(x,.18,0)
+          ball.rotation.y=x*3
+          if((moving && age>=speed/6)||x>3.18)award(Math.abs(x-goal.position.x),1)
+        }else{
+          const t=moving?Math.min(age,.75):0
+          goal.position.x=1.15+1.45*Math.sin((ready?0:moving?age+aim:age)*(1.38+round*.45)-1.57)
+          if(aiming)aim=age
+          ball.position.set(1.15,4.04-4.905*t*t,0)
+          ball.rotation.z=-t*3
+          if(t===.75)award(Math.abs(goal.position.x-1.15),.62)
+        }
+      },
+      pose(time){
+        hero.visible=nut.visible=true
+        hero.position.set(-2.63,0,0)
+        hero.rotation.set(0,0,0)
+        const recovery=stage==='result'?T.MathUtils.smoothstep(age,.2,.82):0
+        hero.userData.pose(time,swing*(1-recovery),ball.position.y,shot||slide)
+        nut.position.set(shot||slide?-1.49:1.15,(shot||slide) ? .51 :4.85+.05*Math.sin(time*4),shot||slide?-1:0)
+        nut.rotation.set(0,0,0)
+        nut.userData.pose(time,false)
+        const z=Math.max(9.8,11.3/camera.aspect)
+        camera.position.set(-.3,2.38+z*(slide ? .47 :.155),z)
+        camera.lookAt(-.3,2.38,0)
+      }
+    }
+    game.tick(0)
+    return game
+  }}
+}
+export default [event('lantern','Lantern Rush'),event('snowball','Snowball Strike'),event('curling','Ice Curling'),event('hoops','Acorn Hoops')]

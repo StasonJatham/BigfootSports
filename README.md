@@ -1,0 +1,61 @@
+# Bigfoot Sports
+
+Use Node.js 26. Run `node server.mjs` in this directory and open http://127.0.0.1:3000. No package install is needed to play. Opening index.html directly enables guest play only.
+
+Tap the trophy to create an account or sign in. Tap once to drop and again near shoulder height to swing. Space and Enter also work. Guests keep a separate local best. Each account keeps one best score per event. The leaderboard shows the top 20 on this server.
+
+The server listens on loopback. PORT defaults to 3000. DB_PATH defaults to scores.sqlite beside server.mjs. Keep this database private and persistent. Sessions last 30 days. For a shared instance, use an HTTPS reverse proxy and set ORIGIN to the exact public origin without a trailing slash. Authentication attempts are limited per connecting IP, shared behind a proxy. Scores are client reported and range checked for casual play.
+
+From the source folder run `npm test` to check physics and accounts. To rebuild game.js after editing source, run `npm install` and `npm run build`.
+
+The game starts with local daytime lighting. Tap the time button between rounds to cycle through Day, Sunset and Night. Your manual choice is saved on this device.
+
+## 15 Games
+
+Open the yellow game menu to switch sports. Selecting a sport starts a fresh round. Reach the goal shown on the menu to win. Your personal best is saved even if you miss the goal. Tap the playfield, press Space or use the action button.
+
+| Sport | How to play |
+| --- | --- |
+| Squirrel Launch | Drop, then swing near shoulder height. |
+| Lantern Rush | Time your snowball to intercept the moving gold centre. |
+| Kite Trek | Spend lift charges to fly through crystals and recharge. |
+| Pine Golf | Lock the angle, then set the power to land close to the flag. |
+| Bigfoot Dash | Tap when the arrows over a bird turn green. Chain lifts to fly 120 metres. |
+| High Jump | Ride the animal boosts up the cliff. Tap to drop when you are above the next animal. |
+| Trampoline | Boost just before each trampoline landing. |
+| Cloud Climb | Jump when the next cloud turns green. |
+| Cliff Dive | Lock the squirrel upright after full flips. |
+| Hurdle Dash | Jump over the barriers. |
+| Sky Rings | Flap to fly through the rings. |
+| Ski Slalom | Switch lanes to avoid the fences. |
+| Snowball Strike | Strike when the dot lines up with the bullseye. |
+| Ice Curling | Brake early so the stone coasts onto the target. |
+| Acorn Hoops | Drop the acorn ahead of the moving basket. |
+
+## Bigfoot artwork
+
+The playable model is built by bigfoot.js. After mesh edits, run `node export-character.mjs` with the project dependencies installed, then `blender -b --factory-startup --python-exit-code 1 --python bake-character.py` from the project directory with Blender 5.3. This updates occlusion.js, the editable 61-frame Bigfoot.blend scene and bigfoot-studio.png. Run `npm run build` to bundle the updated shading. Blender scene edits do not automatically transfer to the game. The web renderer uses baked shading and a procedural knit shader. The motion preview slows the swing for inspection.
+
+## Rendering and tests
+
+Touch-first devices start in performance mode. At the bottom of the sport picker, switch modes to reload the current game. Use `?detail=fast` or `?detail=full` before the event fragment to link to a specific mode. Keep engine.js, game.js and the sports/ directory together. Squirrel Launch starts immediately. Selecting another event loads its family once per page, including when opening index.html offline.
+
+Use `npm run dev` for incremental gameplay builds, `npm run game` for a single gameplay build and `npm run build` for the renderer, startup code and all five event bundles. When using another Three.js export, add it to renderer.js and rebuild both. Rebuild both after a Three.js upgrade.
+
+The optional browser checks use Playwright with Chromium. With Chromium installed for Playwright, run `npm run test:browser` and `npm run benchmark`. Both start a temporary server with an in-memory database. See PERFORMANCE.md for the original comparison.
+
+## Event references
+
+The [series overview](https://www.yetisports.org/) and [gameplay walkthrough](https://www.maxiorel.cz/jak-zahnat-nudu-aneb-hrajeme-si-s-yetisports) describe the first five events. Bigfoot Sports uses its own characters, courses and scoring.
+
+| Reference | Core skill | Bigfoot Sports |
+| --- | --- | --- |
+| Pingu Throw | Time a swing for distance | Squirrel Launch |
+| Orca Slap | Intercept an airborne target with a snowball | Lantern Rush |
+| Seal Bounce | Climb with boosts from cliff animals | High Jump |
+| Albatros Overload | Manage limited lift over distance | Kite Trek uses crystals to refill lift. Bigfoot Dash uses bird assists. |
+| Flamingo Drive | Set angle and power around obstacles | Pine Golf scores three island landings. |
+
+## License
+
+Bigfoot Sports code is released under the [MIT License](LICENSE). The bundled renderer includes [Three.js](three-license.txt) under MIT. The [Lilita One font](font-license.txt) is distributed under the SIL Open Font License 1.1.

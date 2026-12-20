@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bigfoot Sports · Squirrel Launch</title>
+<style>
+@font-face{font-family:Lilita;src:url(title.woff2)}
+*{box-sizing:border-box;user-select:none}body{margin:0;background:#91dcfc;color:#12304c;font:clamp(18px,2.1vw,32px) Lilita,system-ui;touch-action:manipulation;overflow:hidden;overscroll-behavior:none;-webkit-touch-callout:none}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none}
+header,footer{position:fixed;left:0;width:100%;display:flex;align-items:center;justify-content:space-between;padding:clamp(16px,3vw,48px);pointer-events:none}
+header{top:0;align-items:flex-start}h1{margin:0;font:inherit;font-size:1.55em;line-height:.84;transform:rotate(-5deg) skew(-9deg);color:white;-webkit-text-stroke:.16em #12304c;paint-order:stroke;filter:drop-shadow(0 .09em #12304c);text-align:center}
+b{color:#ffcb42;font-weight:400}#ranks{text-align:right;color:white;text-shadow:0 2px 3px #12436a77;font-size:1.3em}small{display:block;letter-spacing:.08em;font-size:.52em;color:#12304c;text-shadow:none}
+footer{bottom:4%;flex-direction:column;gap:14px}button{pointer-events:auto;font:inherit;color:inherit;background:#ffca39;border:3px solid #12304c;box-shadow:inset 0 4px #ffe991,0 5px #12304c,0 10px 16px #10436a33;border-radius:99px;padding:.47em 1.4em;cursor:pointer}button:active{transform:translateY(3px)}@media(hover:hover){button:hover{background:#ffda5d}}
+output{font-size:.77em;background:#12304ce8;border-radius:2em;padding:.35em 1em;color:white}output:empty{display:none}
+#meter{position:absolute;top:14%;width:100%;text-align:center;font-size:1.8em;color:white;-webkit-text-stroke:5px #12304c;paint-order:stroke;pointer-events:none}
+
+header{padding:clamp(18px,3vw,54px)}
+h1{font-size:clamp(28px,4.4vw,82px);letter-spacing:-.03em;line-height:.83;filter:drop-shadow(0 .075em #122440) drop-shadow(0 .07em .07em #39294955)}
+h1 b{display:inline-block;font-size:.81em;letter-spacing:.03em;color:#ffbe28}
+h1 b:before,h1 b:after{content:'';position:absolute;bottom:.22em;width:.6em;height:.13em;background:#ffc733;box-shadow:0 0 0 .065em #122440}
+h1 b:before{left:.09em}h1 b:after{right:.09em}
+#ranks{display:grid;grid-template-columns:auto auto;align-items:center;gap:.45em;background:#172843de;padding:.28em .62em;border-radius:.54em;box-shadow:inset 0 1px 1px #ffffff80,0 3px 0 #15223a;line-height:1;text-align:left;font-size:1.04em}
+#ranks svg{width:1.35em}small{color:#ffcf53;margin-bottom:.16em;font-size:.49em;letter-spacing:.11em}
+footer{padding:0 10px;bottom:max(4.5%,env(safe-area-inset-bottom))}
+button{display:flex;align-items:center;gap:.6em;border-color:#15223a;color:#15223a;border-radius:.72em;transform:skew(-6deg);background:linear-gradient(#ffdf52,#ffb51e);padding:.5em 1em;box-shadow:inset 0 3px #fff689,inset 0 -4px #ed8513,0 4px #15223a,0 10px 20px #39285040}
+button:after{content:'';border-left:.45em solid;border-top:.31em solid transparent;border-bottom:.31em solid transparent}
+button[hidden]{display:none}
+output{font-size:clamp(14px,1.35vw,22px)}
+
+header{padding-top:calc(env(safe-area-inset-top) + clamp(14px,3vw,54px));padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+footer{bottom:calc(env(safe-area-inset-bottom) + 4dvh)}
+button{min-height:48px;justify-content:center;touch-action:none}
+@media(max-width:600px) and (orientation:portrait){
+  h1{font-size:clamp(25px,7.6vw,36px)}
+  #ranks{font-size:clamp(16px,4.7vw,21px)}
+  button{font-size:clamp(20px,5.6vw,26px);width:min(82vw,345px);min-height:60px}
+  footer{bottom:calc(env(safe-area-inset-bottom) + 5dvh);gap:10px}
+  #meter{top:calc(env(safe-area-inset-top) + 12dvh)}
+  output{font-size:16px}
+}
+@media(max-height:500px) and (orientation:landscape){
+  footer{bottom:calc(env(safe-area-inset-bottom) + 14px);padding-right:calc(16px + env(safe-area-inset-right));align-items:flex-end;gap:8px}
+  output{font-size:14px}
+  button{min-width:min(35vw,206px);padding:.5em .76em;font-size:clamp(15px,3vw,20px)}
+  h1{font-size:24px}
+  #ranks{font-size:16px}
+  #meter{top:calc(env(safe-area-inset-top) + 4dvh);font-size:26px}
+}
+#ranks{transform:none;width:auto;min-width:0;border:0;min-height:44px}
+#ranks:after,dialog button:after{display:none}
+dialog{background:#f5faff;color:#142d46;border:3px solid;border-radius:22px;width:min(94vw,410px);max-height:88dvh;padding:18px;font-size:18px;overscroll-behavior:contain}
+dialog::backdrop{background:#101a37ab}
+dialog button{width:auto;min-width:0;font-size:16px;min-height:44px;transform:none;padding:6px 12px;box-shadow:none;border:0}
+dialog button.secondary{background:#dce9f5}
+#close{float:right;width:44px;font-size:26px}
+dialog h2{margin:6px 0 16px;font-weight:400;font-size:25px}
+dialog p{margin:10px 0;font:15px system-ui;overflow-wrap:anywhere}
+dialog input{width:100%;font:16px system-ui;color:inherit;border:1px solid #93aec6;border-radius:10px;padding:12px;user-select:text;margin-bottom:8px}
+dialog section,dialog li{display:flex;align-items:center;gap:8px}
+dialog ol{padding:0;margin:10px 0 0;counter-reset:rank}
+dialog li{border-top:1px solid #ccdae8;padding:10px 0;font-size:16px;overflow-wrap:anywhere}
+dialog li:before{counter-increment:rank;content:counter(rank);color:#537496;width:22px}
+dialog li span{margin-left:auto;white-space:nowrap}
+dialog li.me{color:#006e64;background:#dcf6ef}
+#status{color:#a53622}
+[hidden]{display:none!important}
+#time{position:fixed;left:max(16px,env(safe-area-inset-left));top:calc(env(safe-area-inset-top) + clamp(14px,3vw,54px) + clamp(65px,9vw,162px));width:auto;min-width:0;min-height:44px;background:#152845ed;color:white;box-shadow:0 2px 0 #111c35;border:none;font-size:16px;transform:none;padding:0 14px;gap:8px}
+#time:after{content:'↻';border:0;color:#ffcf53;font: bold 20px system-ui}
+@media(max-height:500px) and (orientation:landscape){#time{top:auto;bottom:calc(env(safe-area-inset-bottom) + 16px)}}
+#games{position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(env(safe-area-inset-top) + clamp(14px,3vw,54px) + 60px);min-width:0;width:auto;font-size:16px;min-height:44px;transform:none;padding:0 12px}
+#games:after{content:'▦';font-size:21px;border:0}
+#picker{width:min(94vw,540px)}
+#picker h2{margin-bottom:22px}
+#picker nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#picker nav button{background:#e2ecf6;text-align:left;align-items:flex-start;flex-direction:column;gap:4px;padding:12px;font-size:clamp(16px,4vw,20px)}
+#picker small{font-size:12px;color:#365578;letter-spacing:.04em}
+#picker nav button:is(:hover,[aria-pressed=true]){background:#ffcf53}
+#exit{float:right;width:44px;font-size:26px}
+@media(orientation:portrait){#meter{top:calc(env(safe-area-inset-top) + 127px);font-size:clamp(22px,6.5vw,36px)}}
+@media(min-width:1000px){#games{top:calc(3vw + 2.8em + 30px);font-size:clamp(18px,2vw,32px)}}
+@media(max-height:500px) and (orientation:landscape){#picker{width:94vw}#picker nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#picker nav button{font-size:15px;padding:8px}#games{top:calc(env(safe-area-inset-top) + 68px)}}
+#play[data-goal]:after{content:'GOAL ' attr(data-goal);border:0;border-left:2px solid #af6c1a66;padding-left:.75em;font-size:.66em;white-space:nowrap}
+#meter strong{display:block;color:#ffce40;font-weight:400;font-size:1.28em;transform:rotate(-3deg);filter:drop-shadow(0 3px #15223a);margin-bottom:.14em}
+#meter.loss strong{color:#fff3df}
+@media(prefers-reduced-motion:no-preference){
+  #meter strong{animation:cheer .38s cubic-bezier(.17,.95,.48,1.48)}
+  @keyframes cheer{from{transform:scale(.5) rotate(-8deg);opacity:0}}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #meter strong{font-size:1em}
+  #play[data-goal]{flex-direction:column;gap:2px}
+  #play[data-goal]:after{border:none;padding:0}
+}
+@media(max-width:390px){#play[data-goal]{font-size:17px;width:90vw}}
+@media(orientation:portrait){#picker nav{gap:6px}#picker nav button{padding:8px}#picker h2{margin-bottom:16px}}
+#detail{margin:12px auto 0;width:100%}
+#loadError:empty{display:none}#picker[aria-busy=true]{cursor:progress}
+</style>
+<body><canvas aria-label="Bigfoot and a squirrel on a snowy mountainside"></canvas>
+<header><h1>BIGFOOT<br><b>SPORTS</b></h1><button id="ranks" aria-label="Leaderboard and account"><svg viewBox="0 0 32 32" fill="#ffc638" aria-hidden="true"><path d="M7 3h18v2h6c0 8-3 11-9 12a10 10 0 0 1-4 3v5h5v4H9v-4h5v-5a10 10 0 0 1-4-3C4 16 1 13 1 5h6zm0 5H4q0 4 5 6zm18 0-2 6q5-2 5-6z"/><path fill="#fff5a2" d="m16 5 1.7 3.5 4 .5-3 2.8.8 4L16 14l-3.5 1.8.8-4-3-2.8 4-.5z"/></svg><span><small>PERSONAL BEST</small><span id="best"></span></span></button></header>
+<button id="time" title="Change time of day">Day</button><div id="meter" aria-atomic="true"></div><footer><output></output><button id="play">DROP SQUIRREL</button></footer>
+<dialog aria-labelledby="heading">
+<button id="close" class="secondary" aria-label="Close">×</button>
+<h2 id="heading">Global leaderboard</h2>
+<p id="status" role="status"></p>
+<form hidden>
+<p>Sign in to save your best score.</p>
+<input aria-label="Username" name="username" placeholder="Username" autocomplete="username" pattern="[A-Za-z0-9_]{3,20}" title="3–20 letters, digits or underscores" required maxlength="20">
+<input aria-label="Password" name="password" type="password" placeholder="Password (8+ characters)" autocomplete="current-password" minlength="8" maxlength="128" required>
+<section><button value="login">Sign in</button><button class="secondary" value="register">Create account</button></section>
+</form>
+<section id="account" hidden><p></p><button class="secondary" id="logout">Sign out</button></section>
+<p id="rankingTitle">Squirrel Launch · Top 20</p><ol></ol>
+</dialog>
+<button id="games">15 Games</button>
+<dialog id="picker" aria-labelledby="sports"><button class="secondary" id="exit" aria-label="Close">×</button><h2 id="sports">Choose a sport</h2><p role="status" id="loadError"></p><nav></nav><button id="detail" class="secondary"></button></dialog>
+<script defer src="engine.js"></script><script defer src="game.js"></script></body></html>

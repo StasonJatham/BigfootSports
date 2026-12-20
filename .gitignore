@@ -1,0 +1,10 @@
+scores.sqlite*
+node_modules/
+model.json
+*.blend1
+*.zip
+*.blend
+*.mp4
+/*.png
+.env*
+.DS_Store
