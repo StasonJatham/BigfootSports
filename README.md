@@ -4,15 +4,15 @@ Use Node.js 26. Run `node server.mjs` in this directory and open http://127.0.0.
 
 Tap the trophy to create an account or sign in. Tap once to drop and again near shoulder height to swing. Space and Enter also work. Guests keep a separate local best. Each account tracks rounds, wins and one personal best per event. The leaderboard shows the top 20 on this server.
 
-The server listens on loopback. PORT defaults to 3000. DB_PATH defaults to scores.sqlite beside server.mjs. Keep this database private and persistent. Sessions last 30 days. For a shared instance, use an HTTPS reverse proxy and set ORIGIN to the exact public origin without a trailing slash. Only set `TRUSTED_PROXY_IP=127.0.0.1` when the trusted proxy is the sole upstream and overwrites X-Forwarded-For with the client address or appends the verified peer as the rightmost entry. Otherwise leave it unset. Registration and login share 20 attempts per address each minute. Missing or invalid forwarded addresses use the socket peer.
+The server listens on loopback. PORT defaults to 3000. DB_PATH defaults to scores.sqlite beside server.mjs. Keep this database private and persistent. Sessions last 30 days. For a shared instance, use an HTTPS reverse proxy and set ORIGIN to the exact public origin without a trailing slash. Only set `TRUSTED_PROXY_IP=127.0.0.1` when the trusted proxy is the sole upstream and overwrites X-Forwarded-For with the client address or appends the verified peer as the rightmost entry. Otherwise leave it unset. Registration and login share 20 attempts per address each minute. Login also allows 10 attempts per account per minute across all addresses, ignoring username case. Missing or invalid forwarded addresses use the socket peer.
 
 ## Accounts and results
 
-Passwords are salted and hashed with scrypt. Existing hashes are upgraded on successful sign-in. Session cookies are HttpOnly and SameSite=Lax, with Secure enabled for the HTTPS origin. Signing in rotates the session. Signing out revokes it.
+Passwords are salted and hashed with scrypt. Existing hashes are upgraded on successful sign-in. Session cookies are HttpOnly and SameSite=Lax, with Secure enabled for the HTTPS origin. Registration, password hash upgrades and session rotation commit atomically. Signing in rotates the session. Signing out revokes it.
 
 Only signed-in rounds enter the leaderboard. The browser sends the session-bound round ID and timed controls. The server runs the simulation at 120 Hz, calculates the outcome and updates the best score, rounds and wins together. Each round ID is valid once per session and event. Inputs are processed in memory. Previous client-reported scores remain in the legacy scores table and are excluded from verified rankings. This validates achievable outcomes but cannot distinguish automated input from human play.
 
-Ranked rounds allow 256 control events and five minutes of simulated time from event selection. A round ID expires after one hour of inactivity or a server restart. Reopen the leaderboard to refresh account state. The offline version keeps guest records on the device.
+Ranked rounds allow 256 control events and five minutes of simulated time from the first input. Server elapsed time since round issuance must cover the simulated duration within 250 ms. Requests are limited to 60 verification attempts per account per minute across sessions. A round ID expires one hour after issuance or on a server restart. Reopening the leaderboard does not extend an existing ticket. Reopen the leaderboard to refresh account state. The offline version keeps guest records on the device.
 
 From the source folder run `npm test` to check physics and accounts. To rebuild game.js after editing source, run `npm ci` and `npm run build`.
 
@@ -56,7 +56,7 @@ Touch-first devices start in performance mode. At the bottom of the sport picker
 
 Use `npm run dev` for incremental gameplay builds, `npm run game` for a single gameplay build and `npm run build` for the renderer, startup code, all five event bundles and the server verifier. When using another Three.js export, add it to renderer.js and rebuild both. Rebuild both after a Three.js upgrade.
 
-The optional browser checks use Playwright with Chromium. With Chromium installed for Playwright, run `npm run test:browser` and `npm run benchmark`. Both start a temporary server with an in-memory database. See PERFORMANCE.md for the original comparison.
+The optional browser checks use Playwright with Chromium. With Chromium installed for Playwright, run `npm run test:browser` and `npm run benchmark`. Both start a temporary server with an in-memory database. Browser tests pace online submissions to the duration of each simulated round and also check session expiry and registration during a sport change. See PERFORMANCE.md for the original comparison.
 
 ## Event references
 

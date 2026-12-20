@@ -25,6 +25,12 @@ try{
   for(const [headers,status] of [[{origin:'https://example.test'},403],[{origin,'content-type':'text/plain'},415]]){
     assert.equal((await fetch(origin+'/api/login',{method:'POST',headers,body:'{}'})).status,status)
   }
+  const publicState=await fetch(origin+'/api/state')
+  assert.equal(publicState.headers.get('cache-control'),'no-store')
+  assert.equal(publicState.headers.get('x-frame-options'),'DENY')
+  assert.equal(publicState.headers.get('x-content-type-options'),'nosniff')
+  await publicState.text()
+  assert.equal((await fetch(origin+'/api/state',{headers:{'sec-fetch-site':'cross-site'}})).status,403)
   let cookie=''
   async function api(path,data,status=200){
     const res=await fetch(origin+'/api/'+path,{
@@ -61,6 +67,8 @@ try{
   assert.deepEqual(other.user,empty('Player1'))
   assert.deepEqual(other.leaderboard,[])
   const attempt={round:(await state()).round,moves}
+  await api(submit,attempt,409)
+  await new Promise(resolve=>setTimeout(resolve,10000))
   const victory=await api(submit,attempt)
   const score=victory.user.score
   assert(score>=100 && score<=200)
@@ -68,6 +76,7 @@ try{
   assert.deepEqual(victory.leaderboard,[{username:'Player1',score}])
   assert(victory.round && victory.round!==attempt.round)
   await api(submit,attempt,'4xx')
+  await new Promise(resolve=>setTimeout(resolve,1000))
   const loss=await api(submit,{round:(await state()).round,moves:[[0]]})
   assert.deepEqual(loss.user,{username:'Player1',score,rounds:2,wins:1})
   assert.deepEqual(loss.leaderboard,victory.leaderboard)

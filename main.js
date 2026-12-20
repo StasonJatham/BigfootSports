@@ -1,4 +1,4 @@
-import {sports,outcome} from './sports.mjs'
+import {sports,outcome,maxMoves,maxTicks} from './sports.mjs'
 import {results} from './results.js'
 import {effects} from './effects.js'
 import * as T from 'three'
@@ -111,33 +111,46 @@ let sport=sports[0],event=null
 const meters=x=>sport.unit==='m'?x.toFixed(1)+' m':Math.round(x)+' pts'
 button.dataset.goal=goal(sport)
 const bestKey=()=>sport===sports[0]?'bigfootBest':'best-'+sport.id
-let guest=0,user=null,request=0,ticket=null,ticks=0,moves=[]
+let guest=0,user=null,request=Promise.resolve(),ticket=null,ticks=0,moves=[],overflow=false
 try{guest=Number(localStorage[bestKey()])||0}catch{}
 function showBest(){
   $('#best').textContent=meters(user?.score??guest)
 }
 showBest()
-async function api(path,data){
-  const id=++request
+function clearAccount(){
+  user=ticket=null
+  form.hidden=false
+  $('#account').hidden=true
+  for(const field of ['#account p','#record','#rounds','#wins'])$(field).textContent=''
+  $('ol .me')?.classList.remove('me')
+  showBest()
+}
+function api(path,data){
+  const game=sport.id
+  request=request.then(()=>send(game,path,data))
+  return request
+}
+async function send(game,path,data){
   const post=data!==undefined
   try{
-    const response=await fetch('/api/'+path+'?game='+sport.id,post?{
+    const response=await fetch('/api/'+path+'?game='+game,post?{
       method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
     }:{cache:'no-store'})
+    if(response.status===401)clearAccount()
     const result=await response.json()
-    if(id!==request)return
     if(!response.ok){
-      if(response.status===401){user=null;showBest();form.hidden=false;$('#account').hidden=true}
       throw Error(result.error)
     }
-    user=result.user
-    ticket=result.round
-    showBest()
+    if(!result.user)clearAccount()
+    if(path==='login' || path==='register')form.reset()
+    if(game!==sport.id)return
     $('#status').textContent=''
-    form.hidden=!!user
-    if(post)form.reset()
-    $('#account').hidden=!user
-    if(user){
+    if(result.user){
+      user=result.user
+      ticket=result.round
+      showBest()
+      form.hidden=true
+      $('#account').hidden=false
       $('#account p').textContent=user.username
       $('#record').textContent=meters(user.score)
       $('#rounds').textContent=user.rounds
@@ -154,11 +167,10 @@ async function api(path,data){
     }
     if(!list.children.length)list.textContent='No scores yet.'
   }catch(error){
-    if(id!==request)return
     $('#status').textContent=error instanceof TypeError || error instanceof SyntaxError?'Leaderboard unavailable. You can play as a guest.':error.message
     if(path==='score'){
       note.textContent='Round not saved. Check your account.'
-      if(user)api('state')
+      if(user && game===sport.id)return send(game,'state')
     }
   }
 }
@@ -181,7 +193,7 @@ form.onsubmit=async e=>{
 $('#logout').onclick=()=>api('logout',{})
 let mode='ready',age=0,time=0,swing=-1,p=null,dropY=4.8,release=4.8
 function resetEvent(){
-  ticks=0;moves=[]
+  ticks=0;moves=[];overflow=false
   reactions.reset()
   group.visible=true
   meter.className=''
@@ -273,6 +285,11 @@ games.onclick=()=>{
 }
 $('#exit').onclick=()=>{selection++;stopLoading();picker.close()}
 picker.onclose=()=>{games.blur();previous=performance.now()}
+function record(move){
+  if(!online)return
+  if(moves.length>=maxMoves)overflow=true
+  else moves.push(move)
+}
 function action(point=null,held=false){
   if(loading)return
   if(mode==='end'){
@@ -280,10 +297,10 @@ function action(point=null,held=false){
     const next=(round+1)%cup.length
     return selectSport(cup[next],next)
   }
-  if(online && moves.length<=256){
-    if(held && event?.hold)moves.push([ticks,1])
-    else if(point && sport.id==='sky-rescue')moves.push([ticks,point.x,point.y,camera.aspect])
-    else moves.push([ticks])
+  if(online){
+    if(held && event?.hold)record([ticks,1])
+    else if(point && sport.id==='sky-rescue')record([ticks,point.x,point.y,camera.aspect])
+    else record([ticks])
   }
   if(mode==='flight'){
     if(flick(p)){
@@ -318,7 +335,7 @@ addEventListener('pointerdown',e=>{
 })
 function releaseAction(){
   if(mode==='playing' && event?.release){
-    if(online && moves.length<=256)moves.push([ticks,2])
+    record([ticks,2])
     event.release()
   }
 }
@@ -351,8 +368,7 @@ function finish(result){
   const gap=meters(Math.max(0,sport.target-score))
   note.textContent=won?(improved?'New personal best!':sport.name+' complete!'):
     (improved?'New best · ':'')+gap+' short of goal'
-  if(user && ticket)api('score',{round:ticket,moves})
-  else if(!user && improved){
+  if(!user && improved){
     guest=score
     showBest()
     try{localStorage[bestKey()]=guest}catch{}
@@ -365,6 +381,17 @@ function finish(result){
     const last=round===cup.length-1
     button.textContent=last?'PLAY CUP AGAIN':'NEXT · '+cup[round+1].name
     note.textContent=(last?'Cup complete':sport.name)+' · '+wins+'/'+cup.length+' won'
+  }
+  if(user){
+    if(overflow || ticks-moves[0]?.[0]>maxTicks){
+      note.textContent=overflow?'Unranked · too many inputs':'Unranked · over five minutes'
+    }else if(ticket){
+      api('score',{round:ticket,moves})
+      ticket=null
+    }else{
+      note.textContent='Round not saved. Waiting for account sync.'
+      api('state')
+    }
   }
 }
 function tick(){

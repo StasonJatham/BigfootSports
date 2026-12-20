@@ -1,7 +1,7 @@
 import {randomBytes} from 'node:crypto'
 import {verify} from './verifier.mjs'
 
-export function createStats(db){
+export function createStats(db,now=()=>performance.now()){
   db.exec(`
     CREATE TABLE IF NOT EXISTS game_stats (
       game TEXT NOT NULL, username TEXT COLLATE NOCASE REFERENCES users NOT NULL,
@@ -17,19 +17,23 @@ export function createStats(db){
   const save=db.prepare(`INSERT INTO game_stats VALUES(?,?,?,1,?)
     ON CONFLICT(game,username) DO UPDATE SET best=max(best,excluded.best),rounds=rounds+1,wins=wins+excluded.wins`)
   const tickets=new Map()
-  const pending=new Map()
+  const submissions=new Map()
   setInterval(()=>{
-    pending.clear()
-    for(const [key,value] of tickets)if(value.until<Date.now())tickets.delete(key)
+    submissions.clear()
+    for(const [key,value] of tickets)if(value.until<=now())tickets.delete(key)
   },60000).unref()
   function state(game,token){
     const user=current.get(game,token)??null
     let round=null
     if(user){
       const key=token+game
-      const old=tickets.get(key)
-      round=old && old.until>Date.now()?old.round:randomBytes(24).toString('hex')
-      tickets.set(key,{round,until:Date.now()+3600000})
+      let ticket=tickets.get(key)
+      const issued=now()
+      if(!ticket || ticket.until<=issued){
+        ticket={round:randomBytes(24).toString('hex'),issued,until:issued+3600000}
+        tickets.set(key,ticket)
+      }
+      round=ticket.round
     }
     return {user,round,leaderboard:leaders.all(game)}
   }
@@ -38,13 +42,14 @@ export function createStats(db){
     if(!user)return 401
     const key=token+game
     const ticket=tickets.get(key)
-    if(!ticket || ticket.until<Date.now() || input.round!==ticket.round)return 409
+    if(!ticket || ticket.until<=now() || input.round!==ticket.round)return 409
     if(Object.keys(input).length!==2 || !Array.isArray(input.moves))return 400
-    const count=pending.get(token)??0
+    const count=submissions.get(user.username)??0
     if(count>=60)return 429
-    pending.set(token,count+1)
+    submissions.set(user.username,count+1)
     const result=verify(game,input.moves)
     if(!result)return 400
+    if(result.duration>now()-ticket.issued+250)return 409
     save.run(game,user.username,Math.round(result.score*10),Number(result.won))
     tickets.delete(key)
     return 0

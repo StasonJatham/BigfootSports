@@ -1,3 +1,5 @@
+export const maxMoves=256
+export const maxTicks=120*300
 export const sports=[
   ['squirrel-launch','Squirrel Launch',100],
   ['sky-rescue','Sky Rescue',150,'precision','pts'],

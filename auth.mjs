@@ -31,6 +31,11 @@ function session(req){
 export function createAuth(db,origin){
   const attempts=new Map()
   setInterval(()=>attempts.clear(),60000).unref()
+  function limit(key,max){
+    const count=(attempts.get(key) || 0)+1
+    if(count>max)fail(429,'Try again in a minute')
+    attempts.set(key,count)
+  }
   let active=0
   const secure=origin?.startsWith('https://')?'; Secure':''
   const cookie=(res,value,age)=>res.setHeader('Set-Cookie',
@@ -51,31 +56,38 @@ export function createAuth(db,origin){
       fail(400,'Use 3–20 letters, digits or underscores')
     if(typeof password!=='string' || password.length<8 || password.length>128)
       fail(400,'Use 8–128 characters for your password')
-    const ip=clientIP(req)
-    const count=(attempts.get(ip) || 0)+1
-    attempts.set(ip,count)
-    if(count>20)fail(429,'Try again in a minute')
+    limit(clientIP(req),20)
     if(active>=2)fail(503,'Sign-in busy. Try again shortly.')
+    if(path==='/api/login')limit('user:'+username.toLowerCase(),10)
     const account=find.get(username)
     if(path==='/api/register' && account)fail(409,'Username already taken')
     const salt=account?.salt??randomBytes(16)
     const legacy=account?.hash.length===32
+    let hash
     active++
     try{
-      const hash=await hashPassword(password,salt,legacy)
-      if(path==='/api/register'){
-        if(!register.run(username,salt,encode(hash)).changes)fail(409,'Username already taken')
-      }else{
+      hash=await hashPassword(password,salt,legacy)
+      if(path==='/api/login'){
         const stored=legacy?account.hash:account?.hash.subarray(1)
         if(!stored || stored.length!==32 || (!legacy && account.hash[0]!==version) || !timingSafeEqual(hash,stored))
           fail(401,'Invalid username or password')
-        if(legacy)upgrade.run(encode(await hashPassword(password,salt)),username,account.hash)
+        if(legacy)hash=await hashPassword(password,salt)
       }
     }finally{active--}
     const value=randomBytes(32).toString('hex')
     const token=digest(value)
-    revoke.run(session(req))
-    issue.run(token,account?.username??username,ttl)
+    db.exec('BEGIN IMMEDIATE')
+    try{
+      if(path==='/api/register'){
+        if(!register.run(username,salt,encode(hash)).changes)fail(409,'Username already taken')
+      }else if(legacy)upgrade.run(encode(hash),username,account.hash)
+      revoke.run(session(req))
+      issue.run(token,account?.username??username,ttl)
+      db.exec('COMMIT')
+    }catch(error){
+      if(db.isTransaction)db.exec('ROLLBACK')
+      throw error
+    }
     cookie(res,value,ttl)
     return token
   }

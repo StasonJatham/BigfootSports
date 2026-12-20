@@ -1,5 +1,5 @@
 import {Group,PerspectiveCamera} from 'three'
-import {sports,outcome} from './sports.mjs'
+import {sports,outcome,maxMoves,maxTicks} from './sports.mjs'
 import {advance,launch,flick,step,idleHeight} from './physics.mjs'
 import alpine from './alpine.js'
 import dash from './dash.js'
@@ -9,7 +9,7 @@ import vertical from './vertical.js'
 
 const events=new Map([...alpine,...dash,...precision,...race,...vertical].map(e=>[e.id,e]))
 export const gameIds=new Set(sports.map(s=>s.id))
-const lastTick=120*300
+
 
 function batting(finish){
   let start,contact,p
@@ -34,10 +34,12 @@ function batting(finish){
 }
 
 export function verify(id,moves){
-  if(!gameIds.has(id) || !Array.isArray(moves) || !moves.length || moves.length>256)return null
-  let prev=0
+  if(!gameIds.has(id) || !Array.isArray(moves) || !moves.length || moves.length>maxMoves)return null
+  const start=moves[0]?.[0]
+  if(!Number.isInteger(start)||start<0||start>120*3600)return null
+  let prev=start
   for(const m of moves){
-    if(!Array.isArray(m)||!Number.isInteger(m[0])||m[0]<prev||m[0]>lastTick)return null
+    if(!Array.isArray(m)||!Number.isInteger(m[0])||m[0]<prev||m[0]-start>=maxTicks)return null
     prev=m[0]
     if(m.length===1)continue
     if(id==='cliff-jump' && m.length===2 && (m[1]===1 || m[1]===2))continue
@@ -53,7 +55,8 @@ export function verify(id,moves){
   const finish=n=>{raw=n}
   const game=events.get(id)?.create({group:new Group(),hero:actor,nut:actor,camera,compact:true,headless:true,finish,burst(){}})??batting(finish)
   let i=0
-  for(let t=0;t<=Math.min(lastTick,prev+3600);t++){
+  if(start && (id==='cloud-climb' || id==='kite'))game.tick(start*step)
+  for(let t=start;t<Math.min(start+maxTicks,prev+3600);t++){
     while(moves[i]?.[0]===t){
       const m=moves[i++]
       if(m.length===4){
@@ -67,7 +70,10 @@ export function verify(id,moves){
       else game.tap()
     }
     game.tick(step,t+1)
-    if(raw!==undefined)return i===moves.length && Number.isFinite(raw) && raw>=0?outcome(sport,raw,game.won):null
+    if(raw!==undefined){
+      if(i!==moves.length || !Number.isFinite(raw) || raw<0)return null
+      return {...outcome(sport,raw,game.won),duration:(t-start+1)*step*1000}
+    }
   }
   return null
 }

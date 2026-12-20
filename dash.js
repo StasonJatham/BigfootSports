@@ -66,7 +66,7 @@ function bird(){
 export default [{id:'bigfoot-dash',name:'Bigfoot Dash',unit:'m',create({group,hero,nut,camera,finish,burst,headless}){
   const first=headless?null:bird()
   const flock=headless?[]:[first,first.clone(),first.clone(),first.clone()]
-  group.add(...flock)
+  if(flock.length)group.add(...flock)
   for(const copy of flock.slice(1)){
     const bars=copy.children[3].children, glow=bars[0].material.clone()
     for(const bar of bars)bar.material=glow

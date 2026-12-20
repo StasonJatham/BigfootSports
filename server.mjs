@@ -60,12 +60,15 @@ const server=createServer(async(req,res)=>{
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'")
   try{
+    const host=req.headers.host
+    if(!origin && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host))return fail(403,'Invalid host')
     const path=req.url.split('?')[0] || '/'
     const file=path==='/'?'/index.html':path
     if(req.method==='GET' && assets.has(file)){
       return await asset(file,req,res)
     }
     res.setHeader('Cache-Control','no-store')
+    if(req.headers['sec-fetch-site']==='cross-site')return fail(403,'Invalid origin')
     const game=new URLSearchParams(req.url.split('?')[1]).get('game')??'squirrel-launch'
     if(!gameIds.has(game))return fail(400,'Unknown game')
     let token=auth.session(req)
@@ -73,8 +76,7 @@ const server=createServer(async(req,res)=>{
     if(req.method==='GET' && path==='/api/state')return state()
     if(req.method!=='POST' || !['/api/register','/api/login','/api/logout','/api/score'].includes(path))
       return fail(404,'Not found')
-    const host=req.headers.host
-    if((!origin && !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) || req.headers.origin!==(origin || 'http://'+host))
+    if(req.headers.origin!==(origin || 'http://'+host))
       return fail(403,'Invalid origin')
     if(req.headers['content-type']?.split(';')[0]!=='application/json')return fail(415,'Expected JSON')
     let body=Buffer.alloc(0)

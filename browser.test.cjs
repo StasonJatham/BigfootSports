@@ -27,6 +27,21 @@ async function test(){
       await page.waitForFunction(()=>!document.querySelector('#account').hidden,null,{polling:50,timeout:5000})
       await page.evaluate(()=>document.querySelector('#close').click())
     }
+    if(!process.env.OFFLINE){
+      const {verify}=await import('./verifier.mjs')
+      let started
+      page.on('response',res=>{
+        if(res.url().includes('/api/state?'))started=performance.now()
+      })
+      await page.route('**/api/score?*',async route=>{
+        const req=route.request()
+        const game=new URL(req.url()).searchParams.get('game')
+        const {duration}=verify(game,req.postDataJSON().moves)
+        const wait=duration-(performance.now()-started)
+        if(wait>0)await new Promise(resolve=>setTimeout(resolve,wait))
+        await route.continue()
+      })
+    }
     const ids=await page.locator('nav button').evaluateAll(bs=>bs.map(b=>b.dataset.game))
     assert.equal(new Set(ids).size,17)
     assert.deepEqual(requests,[])
@@ -34,7 +49,7 @@ async function test(){
     assert.deepEqual(requests,[])
     await page.evaluate(()=>document.querySelector('#picker').close())
     for(const [index,id] of ids.entries()){
-      const saved=!process.env.OFFLINE && page.waitForResponse(r=>r.url().includes('/api/score?game='+id),{timeout:30000})
+      const saved=!process.env.OFFLINE && page.waitForResponse(r=>r.url().includes('/api/score?game='+id),{timeout:45000})
       const result=await page.evaluate(async ({id,cup})=>{
         const click=s=>document.querySelector(s).click()
         const tap=()=>click('#play')
