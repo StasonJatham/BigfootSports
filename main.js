@@ -84,9 +84,11 @@ const button=$('#play'),note=$('output'),meter=$('#meter')
 const board=$('dialog'), ranks=$('#ranks'), form=$('form')
 const sports=[
   ['squirrel-launch','Squirrel Launch',100],
-  ['lantern','Lantern Rush',150,'precision','pts'],
+  ['sky-rescue','Sky Rescue',150,'precision','pts'],
   ['cliff-jump','High Jump',37.9,'vertical'],
   ['kite','Kite Trek',86,'alpine'],
+  ['ridge-rally','Ridge Rally',55,'alpine'],
+  ['lantern','Lantern Rush',150,'precision','pts'],
   ['pine-golf','Pine Golf',150,'alpine','pts'],
   ['bigfoot-dash','Bigfoot Dash',120,'dash'],
   ['high-jump','Trampoline',8,'vertical'],
@@ -276,7 +278,7 @@ games.onclick=()=>{
 }
 $('#exit').onclick=()=>{selection++;stopLoading();picker.close()}
 picker.onclose=()=>{games.blur();previous=performance.now()}
-function action(){
+function action(point=null,held=false){
   if(loading)return
   if(mode==='end'){
     if(round<0)return resetEvent()
@@ -293,7 +295,8 @@ function action(){
   delete button.dataset.goal
   if(event){
     mode='playing';timeButton.hidden=true;ranks.disabled=true
-    event.tap()
+    if(held && event.hold)event.hold()
+    else event.tap(point)
     if(mode!=='end')eventHUD()
     return
   }
@@ -303,17 +306,29 @@ function action(){
     note.textContent=mobile?'Tap at shoulder height':'Swing at shoulder height'
   }else if(mode==='drop' && swing<0){
     swing=0
+    button.classList.remove('flick')
     button.hidden=true
     note.textContent=''
   }
 }
-addEventListener('pointerdown',e=>{if(!board.open && !picker.open && (e.target===canvas || e.target===button) && e.isPrimary && e.button===0)action()})
+addEventListener('pointerdown',e=>{
+  if(board.open || picker.open || !e.isPrimary || e.button!==0)return
+  if(e.target===canvas)action({x:2*e.clientX/canvas.clientWidth-1,y:1-2*e.clientY/canvas.clientHeight},true)
+  else if(e.target===button)action(null,true)
+})
+function releaseAction(){
+  if(mode==='playing')event?.release?.()
+}
+addEventListener('pointerup',e=>{if(e.isPrimary && e.button===0)releaseAction()})
+addEventListener('pointercancel',releaseAction)
+addEventListener('blur',releaseAction)
+addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='Enter')releaseAction()})
 button.onclick=e=>{if(e.detail===0)return action()}
 onkeydown=e=>{
   if(board.open || picker.open || e.target===games || e.target===ranks || e.target===timeButton)return
   if(e.code==='Space'||e.code==='Enter'){
     e.preventDefault()
-    if(!e.repeat)action()
+    if(!e.repeat)action(null,true)
   }
 }
 const idleHeight=()=>4.8+.085*Math.sin(time*3)
@@ -362,6 +377,13 @@ function tick(){
   if(swing>=0)swing=Math.min(1,swing+step/(swing<.55 ? .29 : .4))
   if(mode==='drop'){
     dropY=release-4.905*age*age
+    const contact=release-4.905*(age+.16)**2
+    if(swing<0 && contact<2.24 && contact>.5){
+      const perfect=Math.abs(contact-1.35)<.48
+      button.classList.toggle('flick',perfect)
+      const cue=perfect?'Swing now!':'Get ready…'
+      if(note.textContent!==cue)note.textContent=cue
+    }
     if(previousSwing<.55 && swing>=.55){
       p=launch(dropY)
       if(p){

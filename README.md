@@ -12,20 +12,22 @@ The game starts with local daytime lighting. Tap the time button between rounds 
 
 ## Bigfoot Cup
 
-Open **15 Games** and choose **Bigfoot Cup**. Play Squirrel Launch, Lantern Rush, High Jump, Kite Trek and Pine Golf in order. Each win earns one point in the Cup. Choose Next after each result, even if you missed the goal. The Cup tally lasts for this run. Individual scores still count toward personal bests and leaderboards. Reloading or selecting a single event leaves the Cup.
+Open **17 Games** and choose **Bigfoot Cup**. Play Squirrel Launch, Sky Rescue, High Jump, Kite Trek and Ridge Rally in order. Each win earns one point in the Cup. Choose Next after each result, even if you missed the goal. The Cup tally lasts for this run. Individual scores still count toward personal bests and leaderboards. Reloading or selecting a single event leaves the Cup.
 
-## 15 Games
+## 17 Games
 
 Open the yellow game menu to switch sports. Selecting a sport starts a fresh round. Reach the goal shown on the menu to win. Your personal best is saved even if you miss the goal. Tap the playfield, press Space or use the action button.
 
 | Sport | How to play |
 | --- | --- |
 | Squirrel Launch | Drop, swing near shoulder height, then tap Tail Flick at the peak for extra distance. |
+| Sky Rescue | Bounce the squirrel, then tap ahead of it to aim a snowball. Fire or Space aims at the gold ring. Land near the middle of the net for up to 100 points per rescue. |
+| Ridge Rally | Take four drives from consecutive landings. Lock the launch angle, then choose the power. Clear red posts and land on teal springs to gain distance. |
 | Lantern Rush | Fire when the guide turns gold. Chain hits for bonus points. |
-| Kite Trek | Ride the jay. A flap costs 30% energy. Descend or collect crystals to recharge. |
+| Kite Trek | Toss when the ring turns green to catch the jay. A flap costs 30% energy. Descend or collect crystals to recharge. |
 | Pine Golf | Lock angle and power. Fly through the ring and land on the green to bank up to 25 bonus points. |
 | Bigfoot Dash | Tap when the arrows over a bird turn green. Chain lifts to fly 120 metres. |
-| High Jump | Ride the animal boosts up the cliff. Tap to drop above the next animal. Centre hits add height to the summit jump. |
+| High Jump | Hold Jump until the ring turns gold and release. A quick tap also launches. Ride the animal boosts up the cliff. Tap to drop above the next animal. Centre hits add height to the summit jump. |
 | Trampoline | Boost just before each trampoline landing. |
 | Cloud Climb | Jump when the next cloud turns green. |
 | Cliff Dive | Lock the squirrel upright after full flips. |
@@ -55,10 +57,10 @@ The [series overview](https://www.yetisports.org/) and [gameplay walkthrough](ht
 | Reference | Core skill | Bigfoot Sports |
 | --- | --- | --- |
 | Pingu Throw | Time a swing for distance | Squirrel Launch |
-| Orca Slap | Intercept an airborne target with a snowball | Lantern Rush |
+| Orca Slap | Redirect an airborne target with a snowball | Sky Rescue |
 | Seal Bounce | Climb with boosts from cliff animals | High Jump |
 | Albatros Overload | Manage limited lift over distance | Kite Trek uses crystals to refill lift. Bigfoot Dash uses bird assists. |
-| Flamingo Drive | Set angle and power around obstacles | Pine Golf scores three island landings. |
+| Flamingo Drive | Set angle and power around obstacles | Ridge Rally measures total distance across four drives. |
 
 ## License
 

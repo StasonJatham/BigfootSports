@@ -42,18 +42,38 @@ const glide={id:'kite',name:'Kite Trek',unit:'m',create({group,hero,nut,camera,b
   })
   piece(group,new T.CylinderGeometry(.067,.067,6,12),navy,86,3,-1)
   piece(group,new T.BoxGeometry(1.3,.68,.06),red,86.6,5.6,-1)
-  let x=0,y=3.3,vy=0,energy=100,active=false,cool=0,flash=0
+  let x=0,y=.5,vy=0,energy=100,active=false,cool=0,flash=0
+  let clock=0,toss=0,phase='wait'
+  const birdX=t=>4*Math.sin(1.6*t-1.6)
+  const ready=()=>Math.abs(birdX(clock+.5))<1.24
+  const halo=piece(group,new T.TorusGeometry(.78,.06,8,28),gold,0,3.3,-.25)
   return {
     get score(){return x},
-    get button(){return !active?'GLIDE':'LIFT  '+Math.floor(energy)+'%'},
-    get hint(){return !active?'Ride the jay · crystals restore energy':flash>0?'Crystal caught!':energy>=30?'Tap to flap · costs 30%':'Glide to recharge'},
+    get button(){return phase==='wait'?(ready()?'TOSS NOW!':'TOSS'):!active?'':'LIFT  '+Math.floor(energy)+'%'},
+    get hint(){return phase==='wait'?'Toss when the ring turns green':!active?'':flash>0?'Crystal caught!':energy>=30?'Tap to flap · costs 30%':'Glide to recharge'},
     tap(){
-      if(!active){active=true;vy=2;return}
+      if(phase==='wait'){phase='toss';return}
+      if(!active)return
       if(cool>0||energy<30)return
       energy-=30;cool=.35;vy=5.1
     },
     tick(dt){
-      if(!active)return
+      clock+=dt
+      if(phase==='wait')return
+      if(!active){
+        toss+=dt
+        const elapsed=Math.max(0,toss-.15)
+        vy=9.71675-9.81*elapsed
+        y=.5+elapsed*(9.71675-4.905*elapsed)
+        if(phase==='toss' && toss>=.5){
+          if(Math.abs(birdX(clock))<1.24){
+            phase='ride';active=true;vy=2;y=3.3
+            burst(0,y)
+          }else phase='miss'
+        }
+        if(phase==='miss' && y<=.5)finish(0)
+        return
+      }
       cool-=dt;flash-=dt
       x=Math.min(86,x+6.6*dt)
       vy=Math.max(-2.35,vy-6.2*dt)
@@ -70,17 +90,20 @@ const glide={id:'kite',name:'Kite Trek',unit:'m',create({group,hero,nut,camera,b
     pose(time){
       hero.visible=x<10
       hero.position.set(-1.85,0,-.65)
-      if(hero.visible)hero.userData.pose(time,0,y,false)
+      if(hero.visible)hero.userData.pose(time,Math.min(1,toss/.36),y,toss>0)
       nut.position.set(x,y,0)
       nut.rotation.z=vy*.045
-      nut.userData.pose(time,true,{vx:6.6,vy,y,bounces:0})
-      wing.position.copy(nut.position)
+      nut.userData.pose(time,toss>.15,{vx:active?6.6:0,vy,y,bounces:0})
+      halo.visible=phase==='wait'
+      if(halo.visible)halo.material.color.setHex(ready()?teal:gold)
+      if(active)wing.position.copy(nut.position)
+      else wing.position.set(birdX(clock),3.3,0)
       wing.rotation.set(.13*Math.sin(4*time),.18,vy*.065)
       const stroke=.14*Math.sin(5*time)+Math.max(0,cool/.35)*Math.sin(cool*18)
       feathers[0].rotation.x=stroke
       feathers[1].rotation.x=-stroke
       for(const cell of cells)cell.children[0].rotation.y=time*3
-      view(camera,x+2.35,3.3,13.4)
+      view(camera,x+2.35*T.MathUtils.smoothstep(x,0,3),3.3,13.4)
     }
   }
 }}
@@ -186,4 +209,100 @@ const golf={id:'pine-golf',name:'Pine Golf',unit:'pts',create({group,hero,nut,ca
   }
 }}
 
-export default [glide,golf]
+const rally={id:'ridge-rally',name:'Ridge Rally',unit:'m',create({group,hero,nut,camera,burst,finish}){
+  const sled=new T.Group(),trail=new T.Group()
+  group.add(sled,trail)
+  acorn(sled)
+  sled.scale.setScalar(1.6)
+  for(let i=0;i<14;i++)piece(trail,new T.SphereGeometry(.078,8,6),i===13?gold:navy)
+  const pads=[18,42,70,100].map(x=>{
+    const pad=piece(group,new T.CylinderGeometry(1.65,1.42,.22,20),teal,x,.11)
+    piece(pad,new T.TorusGeometry(1.24,.088,8,28),gold,0,.13).rotation.x=Math.PI/2
+    return pad
+  })
+  const gates=[7,30,60,91].map(x=>{
+    const gate=piece(group,new T.CylinderGeometry(.28,.42,2.1,10),red,x,1.05)
+    piece(gate,new T.CylinderGeometry(.32,.33,.32,10),0xffffff,0,.59)
+    piece(gate,new T.SphereGeometry(.32,10,8),gold,0,1.05)
+    return gate
+  })
+  for(const x of [55,120]){
+    piece(group,new T.CylinderGeometry(.065,.065,4,8),navy,x,2,-1)
+    piece(group,new T.BoxGeometry(1.45,.9,.09),gold,x+.72,3.55,-1)
+  }
+  let stage='ready',age=0,stroke=1,x=0,y=.42,start=0,vx=0,vy=0,angle=.32,speed=12,cue=''
+  return {
+    get score(){return x},
+    get button(){return stage==='ready'?'TEE OFF':stage==='angle'?'LOCK ANGLE':stage==='power'?'DRIVE':''},
+    get hint(){
+      const label='Shot '+stroke+'/4 · '
+      if(stage==='ready')return label+(stroke===1?'Clear red · bounce on teal':'Last shot +'+(x-start).toFixed(1)+' m')
+      if(stage==='angle')return label+Math.round(angle*180/Math.PI)+'°'
+      if(stage==='power')return label+Math.round(speed/15*100)+'% power'
+      return cue
+    },
+    tap(){
+      if(stage==='ready'){
+        stage='angle';start=x;angle=.32;speed=12;cue=''
+      }else if(stage==='angle'){
+        stage='power';speed=9
+      }else if(stage==='power'){
+        stage='fly'
+        vx=speed*Math.cos(angle)
+        vy=speed*Math.sin(angle)
+      }else return
+      age=0
+    },
+    tick(dt){
+      age+=dt
+      if(stage==='angle')angle=.78-.46*Math.cos(Math.PI*age)
+      if(stage==='power')speed=12-3*Math.cos(Math.PI*age)
+      if(stage!=='fly'||age<.176)return
+      x+=vx*dt
+      y+=dt*(vy-4.905*dt)
+      vy-=9.81*dt
+      if(x>=120){x=120;finish(x);return}
+      for(const gate of gates){
+        if(!gate.visible||Math.abs(x-gate.position.x)>.7||y>2.8)continue
+        gate.visible=false
+        burst(x,y)
+        vx*=.36;vy=Math.min(0,vy)
+        cue='Clipped a post!'
+      }
+      if(vy>=0||y>.64)return
+      for(const pad of pads){
+        if(!pad.visible||Math.abs(x-pad.position.x)>1.65)continue
+        pad.visible=false
+        burst(x,y)
+        vx=Math.max(9,vx);vy=6
+        cue='Spring boost!'
+        return
+      }
+      if(y>.42)return
+      y=.42;vx=vy=0
+      burst(x,y)
+      if(stroke===4){finish(x);return}
+      stroke++;stage='ready';age=0
+    },
+    pose(time){
+      const flying=stage==='fly'
+      trail.visible=stage==='angle'||stage==='power'
+      if(trail.visible)trail.children.forEach((dot,i)=>{
+        const t=2*speed*Math.sin(angle)/9.81*(i+1)/trail.children.length
+        dot.position.set(x+t*speed*Math.cos(angle),.42+t*(speed*Math.sin(angle)-4.905*t),0)
+      })
+      for(const pad of pads)pad.scale.y=1+.22*Math.sin(6*time)
+      hero.visible=!flying||x-start<7
+      hero.position.set((flying?start:x)-2.1,0,0)
+      if(hero.visible)hero.userData.pose(time,flying?Math.min(1,age/.32):0,1,true)
+      sled.position.set(x,y,0)
+      sled.rotation.z=-x*2.35
+      nut.position.set(x,y+.9,0)
+      nut.rotation.z=.024*vy
+      nut.userData.pose(time,flying,{vx,vy,y,bounces:0})
+      view(camera,x+4,3.6,20)
+    }
+  }
+}}
+
+export default [glide,golf,rally]

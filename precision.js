@@ -199,4 +199,105 @@ function event(id,name){
     return game
   }}
 }
-export default [event('lantern','Lantern Rush'),event('snowball','Snowball Strike'),event('curling','Ice Curling'),event('hoops','Acorn Hoops')]
+const rescue={id:'sky-rescue',name:'Sky Rescue',unit:'pts',create({group,hero,nut,camera,finish,burst}){
+  const net=new T.Group()
+  group.add(net)
+  basket(net)
+  net.scale.setScalar(1.42)
+  const pad=cylinder(group,.68,.26,navy,.13)
+  cylinder(group,.72,.09,gold,.3)
+  const ball=piece(group,new T.IcosahedronGeometry(.2,2),ice)
+  const sight=piece(group,new T.TorusGeometry(.44,.043,8,32),gold,0,3.5,.4)
+  const aim=new T.Vector3()
+  let phase='ready',age=0,clock=0,round=0,points=0,vx=0,y=.84,vy=0,x=0
+  const peak=()=>[3.5,4.3,3.1][round]
+  function setup(){
+    clock=age=0
+    phase='arc'
+    net.position.set(2.48,[1.72,2.16,1.9][round],0)
+    sight.position.set(0,peak(),.4)
+    sight.visible=ball.visible=true
+    ball.position.set(-1.35,1.35,0)
+    x=0;y=.84;vy=0
+  }
+  setup()
+  phase='ready'
+  return {
+    score:0,
+    get button(){return phase==='ready'?'BOUNCE':phase==='arc'?'FIRE':''},
+    get hint(){
+      if(phase==='ready')return 'Launch your squirrel toward the net'
+      if(phase==='arc')return round+1+'/3 · Tap ahead or fire as it rises'
+      if(phase==='land')return points?'Rescued! +'+points+' pts':'Missed the net'
+      return ''
+    },
+    tap(point){
+      if(phase==='ready'){setup();return}
+      if(phase!=='arc')return
+      if(point){
+        camera.updateMatrixWorld()
+        aim.set(point.x,point.y,.5).unproject(camera).sub(camera.position)
+        aim.multiplyScalar(-camera.position.z/aim.z).add(camera.position)
+        sight.position.set(aim.x,aim.y,.4)
+      }else aim.set(0,peak(),0)
+      phase='throw';age=0
+    },
+    tick(dt){
+      if(phase==='ready')return
+      age+=dt
+      if(phase==='arc'||phase==='throw'){
+        clock+=dt
+        const v=Math.sqrt(19.62*(peak()-.84)),t=clock%(2*v/9.81)
+        vy=v-9.81*t
+        y=.84+t*(v-4.905*t)
+        if(phase==='throw'){
+          const u=T.MathUtils.clamp((age-.16)/.24,0,1)
+          ball.position.set(-1.35+(aim.x+1.35)*u,1.35+(aim.y-1.35)*u+.283*u*(1-u),.15)
+          if(u===1){
+            const error=Math.hypot(aim.x,aim.y-y)
+            vx=vy=0
+            if(error<.68){
+              burst(0,y)
+              vx=(net.position.x-.72*aim.x)/.88
+              vy=(net.position.y+.26-y)/.88+4.905*.88+1.25*(y-aim.y)
+            }
+            ball.visible=sight.visible=false
+            phase='drift';age=0
+          }
+        }
+      }else if(phase==='drift'){
+        x=vx*age
+        y+=dt*(vy-4.905*dt)
+        vy-=9.81*dt
+        if(vx && y<=net.position.y+.26 && y-dt*(vy+4.905*dt)>net.position.y+.26 && vy<0){
+          points=Math.max(0,Math.round(100*(1-Math.abs(x-net.position.x)/.75)))
+        }else points=0
+        if(points){
+          y=net.position.y+.26
+          this.score+=points
+          burst(x,y)
+          phase='land';age=0;vy=0
+        }else if(y<=(vx?.5:.84)){
+          y=vx?.5:.84;vy=points=0
+          phase='land';age=0
+        }
+      }else if(age>=.7){
+        if(round===2)finish(this.score)
+        else{round++;setup()}
+      }
+    },
+    pose(time){
+      hero.position.set(-3.3,0,0)
+      const swing=phase==='throw'?Math.min(1,age/.32):phase==='drift'?1-T.MathUtils.smoothstep(age,0,.4):0
+      hero.userData.pose(time,swing,y,true)
+      nut.position.set(x,y,0)
+      nut.rotation.z=vy*.045
+      nut.userData.pose(time,Math.abs(vy)>.1,{vx:0,vy,y,bounces:0})
+      pad.scale.y=1-.28*Math.max(0,1-(y-.84)*3)
+      const z=Math.max(11,12/camera.aspect)
+      camera.position.set(-.4,2.36+z*.16,z)
+      camera.lookAt(-.4,2.36,0)
+    }
+  }
+}}
+export default [rescue,event('lantern','Lantern Rush'),event('snowball','Snowball Strike'),event('curling','Ice Curling'),event('hoops','Acorn Hoops')]

@@ -22,7 +22,7 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS ranking ON scores(game,score DESC,username);
 `)
 const limits=new Map([
-  ['squirrel-launch',200],['bigfoot-dash',120],['lantern',300],['kite',86],['pine-golf',300],['cliff-jump',40],['high-jump',16],['cloud-climb',27.6],['cliff-dive',300],
+  ['squirrel-launch',200],['sky-rescue',300],['ridge-rally',120],['bigfoot-dash',120],['lantern',300],['kite',86],['pine-golf',300],['cliff-jump',40],['high-jump',16],['cloud-climb',27.6],['cliff-dive',300],
   ['hurdle-dash',180],['sky-rings',180],['ski-slalom',180],
   ['snowball',300],['curling',300],['hoops',300]
 ])

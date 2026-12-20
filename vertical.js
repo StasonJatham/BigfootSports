@@ -54,15 +54,26 @@ function highJump(ctx){
   const bullseye=bar(ice,0,0,.1,.56,.11,.24)
   const ripple=hoop(gold,0,0,1)
   ripple.material.transparent=true
-  let charge=0,pulse=0
+  let charge=0,pulse=0,holding=false,windup=0
+  const power=()=>Math.sin(Math.min(1,windup/.7)*Math.PI/2)**2
   let turn=0,miss=false,x=0,y=.5,vx=0,vy=0,level=0,active=false,diving=false,center=2.65
   return {
-    won:false,score:0,button:'JUMP',hint:'Land on animal heads to climb',
+    won:false,score:0,button:'JUMP',hint:'Hold to charge · release on gold',
+    hold(){
+      if(active)return this.tap()
+      holding=true
+      this.hint='Release at full power'
+    },
+    release(){
+      if(holding)this.tap()
+    },
     tap(){
       if(!active){
+        holding=false
         active=true
-        vx=1.05
-        vy=8
+        vy=8+power()*.8
+        vx=(1.35-x)*9.81/(vy+Math.sqrt(vy*vy-19.62*(2.5-y)))
+        if(power()>.95)charge=1
         this.hint='Hit white centres for summit lift'
         this.button=''
       }else if(level && level<ledges.length && !diving && !miss){
@@ -73,6 +84,15 @@ function highJump(ctx){
       }
     },
     tick(dt){
+      if(holding){
+        windup+=dt
+        const blend=T.MathUtils.smoothstep(windup,0,.24)
+        x=(-.67+.64*Math.cos(windup*8))*blend
+        y=.5+(.74+.64*Math.sin(windup*8))*blend
+        const n=Math.round(100*power())
+        this.button=n>95?'RELEASE!':'CHARGE '+n+'%'
+        if(windup>1.3)this.release()
+      }
       if(!active)return
       pulse=Math.max(0,pulse-dt)
       for(const ledge of ledges)ledge.kick*=Math.exp(-10*dt)
@@ -137,8 +157,16 @@ function highJump(ctx){
     pose(time){
       mountains(center,ledges,time)
       const target=ledges[level]
-      ripple.visible=pulse>0
-      if(ripple.visible){
+      if(holding){
+        ripple.position.set(-.67,1.24,0)
+        ripple.scale.setScalar(.7+.24*power())
+        ripple.material.opacity=.85
+        ripple.material.color.set(power()>.95?gold:teal)
+      }
+      ripple.rotation.x=holding?0:Math.PI/2
+      ripple.visible=holding || pulse>0
+      if(pulse>0){
+        ripple.material.color.set(gold)
         ripple.scale.setScalar(1.35-2.5*pulse)
         ripple.material.opacity=pulse/.42
       }
@@ -153,9 +181,9 @@ function highJump(ctx){
       hero.visible=center<6
       hero.position.set(-1.48,0,-.55)
       hero.scale.setScalar(.87)
-      if(hero.visible)hero.userData.pose(time,0,y,false)
+      if(hero.visible)hero.userData.pose(time,holding?.4*power():0,y,false)
       nut.position.set(x,y,0)
-      nut.rotation.set(0,turn,diving && vy<0?-.4:vy*.031)
+      nut.rotation.set(0,turn,holding?windup*8:diving && vy<0?-.4:vy*.031)
       nut.userData.pose(time,active,{vx:Math.abs(vx),vy,y,bounces:level},Math.max(0,-vy))
       const z=Math.max(10.3,8.2/camera.aspect)
       camera.position.set(0,center+.08*z,z)

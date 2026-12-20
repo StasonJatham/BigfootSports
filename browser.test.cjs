@@ -17,7 +17,7 @@ async function test(){
     await page.goto(process.env.OFFLINE||url)
     await page.waitForFunction(()=>window.frameTest!==undefined,null,{polling:100,timeout:5000})
     const ids=await page.locator('nav button').evaluateAll(bs=>bs.map(b=>b.dataset.game))
-    assert.equal(new Set(ids).size,15)
+    assert.equal(new Set(ids).size,17)
     assert.deepEqual(requests,[])
     await page.evaluate(()=>document.querySelector('#games').click())
     assert.deepEqual(requests,[])
@@ -34,12 +34,12 @@ async function test(){
         if(!document.title.includes(document.querySelector('[data-game="'+id+'"]').lastChild.textContent))throw Error('Wrong game '+id)
         let t=performance.now()+200
         const go=n=>{while(n--)frameTest(t+=100)}
-        const times={lantern:[1,27,24],'pine-golf':[8,4,30,5,30,5],kite:[12,19,19,19,19,19,19],
+        const times={'ridge-rally':[5,10,43,5,10,43,5,10,43,5,10],'sky-rescue':[4,25,24],lantern:[1,27,24],'pine-golf':[8,4,30,5,30,5],kite:[17,19,19,19,19,19,19],
           'squirrel-launch':[7],'high-jump':[7,25,30],'cloud-climb':[17,12],'cliff-dive':[18],
           'hurdle-dash':[8],'sky-rings':[10,8],'ski-slalom':[6],snowball:[4,20,19],
           curling:[7,22,22],hoops:[2,23,22],'cliff-jump':[22,...Array(12).fill(11)],'bigfoot-dash':[]}
         const ended=()=>document.querySelector('#meter strong')
-        go(id==='cloud-climb'?7:1)
+        go(id==='cloud-climb'?7:id==='kite'?5:1)
         tap()
         if(id==='squirrel-launch')t=performance.now()
         for(const n of times[id]){go(n);if(!ended())tap()}
@@ -51,18 +51,18 @@ async function test(){
         go(7)
         const label=document.querySelector('#meter').textContent
         if(!ended())throw Error('Did not finish '+id)
-        if(cup && id==='pine-golf' && !document.querySelector('output').textContent.includes('5/5 won'))throw Error('Cup tally')
-        if(!cup || id==='pine-golf'){
+        if(cup && id==='ridge-rally' && !document.querySelector('output').textContent.includes('5/5 won'))throw Error('Cup tally')
+        if(!cup || id==='ridge-rally'){
           await next()
           go(1)
           if(ended()||document.querySelector('#play').hidden)throw Error('Replay failed '+id)
         }
         return label
       },{id,cup:!!process.env.OFFLINE && index<5})
-      const chunk={lantern:'precision.js','cliff-jump':'vertical.js',kite:'alpine.js','bigfoot-dash':'dash.js','hurdle-dash':'race.js'}
+      const chunk={'sky-rescue':'precision.js','cliff-jump':'vertical.js',kite:'alpine.js','bigfoot-dash':'dash.js','hurdle-dash':'race.js'}
       if(chunk[id])assert.equal(requests.at(-1),chunk[id])
       if(id==='squirrel-launch')assert.deepEqual(requests,[])
-      if(['squirrel-launch','lantern','cliff-jump','kite','pine-golf','bigfoot-dash'].includes(id))assert.match(result,/YOU WIN/)
+      if(['squirrel-launch','sky-rescue','ridge-rally','lantern','cliff-jump','kite','pine-golf','bigfoot-dash'].includes(id))assert.match(result,/YOU WIN/)
       console.log(id,result)
       assert.match(result,/\d+([.]\d+)? (m|pts)$/)
       assert(!result.includes('NaN'))

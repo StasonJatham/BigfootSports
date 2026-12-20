@@ -42,7 +42,7 @@ try{
   const dash={...score,score:120}
   await post('score?game=bigfoot-dash',score,400)
   assert.deepEqual((await post('score?game=bigfoot-dash',dash)).leaderboard,[dash])
-  for(const [id,max] of [['kite',86],['lantern',300],['pine-golf',300]]){
+  for(const [id,max] of [['sky-rescue',300],['ridge-rally',120],['kite',86],['lantern',300],['pine-golf',300]]){
     const path='score?game='+id
     await post(path,{...score,score:max+1},400)
     const best={...score,score:max}
